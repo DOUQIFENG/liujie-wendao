@@ -2,6 +2,11 @@
 
 > 三渲二 · 六界修仙 · 实时切磋 · 正魔抉择 · 手机/PC 双端操作 —— 一念成仙，一念成魔
 
+## 📱 手机直接玩（无需安装 Godot）
+
+- **安卓手机直接安装 APK（48 MB，已签名）**：[点击下载 `liujie-wendao-v0.2-android.apk`](https://github.com/DOUQIFENG/liujie-wendao/raw/gh-pages/liujie-wendao-v0.2-android.apk)（备用：[`douqifeng.github.io`](https://douqifeng.github.io/liujie-wendao/liujie-wendao-v0.2-android.apk)）
+- **安卓 / iPhone 免安装网页直玩**：[打开《六界问道》网页版](https://douqifeng.github.io/liujie-wendao/)（建议 Wi-Fi 横屏打开）
+
 本仓库是《六界问道》策划方案（见 `docs/六界问道_游戏策划方案_v0.1.docx`）的 **v0.2 完整原型**（已完成六界 7 大箱庭区域扩容与移动端触控适配）：
 
 | 模块 | 内容 | 对应策划案 |
