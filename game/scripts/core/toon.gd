@@ -21,6 +21,8 @@ static func make(color: Color, opts := {}) -> ShaderMaterial:
 	m.set_shader_parameter("rim_strength", opts.get("rim", 0.3))
 	m.set_shader_parameter("spec_strength", opts.get("spec", 0.0))
 	m.set_shader_parameter("shadow_receive", opts.get("shadow_receive", 1.0))
+	m.set_shader_parameter("tint_color", opts.get("tint", Color(1.0, 1.0, 1.0, 1.0)))
+	m.set_shader_parameter("hit_flash", 0.0)
 	if opts.has("shade"):
 		m.set_shader_parameter("shade_color", opts["shade"])
 	if opts.get("outline", true):
@@ -83,7 +85,19 @@ static func _meshes(root: Node) -> Array[MeshInstance3D]:
 	return out
 
 
-## 设置实例级参数（受击闪白、心魔染色等）
+## 设置单物体着色参数（受击闪白、心魔染色等），使用标准 uniform 避免 WebGL2/移动端 instance uniform 变黑问题
 static func set_instance_param(root: Node, param: String, value) -> void:
 	for mi in _meshes(root):
-		mi.set_instance_shader_parameter(param, value)
+		if mi.mesh == null:
+			continue
+		for i in mi.mesh.get_surface_count():
+			var mat := mi.get_surface_override_material(i)
+			if mat == null:
+				mat = mi.get_active_material(i)
+			if mat is ShaderMaterial:
+				var sm := mat as ShaderMaterial
+				if not sm.has_meta("_unique"):
+					sm = sm.duplicate()
+					sm.set_meta("_unique", true)
+					mi.set_surface_override_material(i, sm)
+				sm.set_shader_parameter(param, value)

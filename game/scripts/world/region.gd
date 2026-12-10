@@ -124,7 +124,12 @@ func _build_environment() -> void:
 	sun.light_color = def["sun_color"]
 	sun.light_energy = def["sun_energy"]
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 90.0
+	if OS.has_feature("web"):
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		sun.directional_shadow_max_distance = 65.0
+		sun.shadow_bias = 0.08
+	else:
+		sun.directional_shadow_max_distance = 90.0
 	add_child(sun)
 
 
@@ -134,6 +139,7 @@ func _build_terrain() -> void:
 	mi.name = "Terrain"
 	mi.mesh = built["mesh"]
 	mi.material_override = Toon.make(Color.WHITE, {"vertex_color": true, "outline": false, "rim": 0.0})
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	var body := StaticBody3D.new()
 	body.collision_layer = 1
@@ -274,9 +280,10 @@ func _scatter() -> void:
 			break
 	for k in rocks:
 		_multimesh(k, rocks[k])
-	# 草丛
+	# 草丛（网页版适当精简数量，保证手机浏览器流畅）
 	var grass := []
-	for i in def["grass_count"]:
+	var gcount: int = int(def["grass_count"] * 0.35) if OS.has_feature("web") else int(def["grass_count"])
+	for i in gcount:
 		var x := _rng.randf_range(-TerrainGen.HALF * 0.9, TerrainGen.HALF * 0.9)
 		var z := _rng.randf_range(-TerrainGen.HALF * 0.9, TerrainGen.HALF * 0.9)
 		var zone := terrain.zone_at(x, z)

@@ -16,8 +16,8 @@ uniform float emission_strength = 0.0;
 uniform float spec_strength = 0.0;
 uniform float spec_size = 0.92;
 
-instance uniform float hit_flash = 0.0;
-instance uniform vec4 tint_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float hit_flash = 0.0;
+uniform vec4 tint_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 void fragment() {
 	vec3 base = albedo.rgb;
