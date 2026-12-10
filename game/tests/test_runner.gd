@@ -360,13 +360,14 @@ func test_terrain() -> void:
 	var realms := {}
 	var styles := {}
 	var total_npcs := 0
-	var total_bridges := 0
+	var bridge_realms := 0
 	for id in RegionDefs.REGIONS:
 		var d: Dictionary = RegionDefs.REGIONS[id]
 		realms[d["realm"]] = true
 		styles[d.get("terrain_style", "mountain_sect")] = true
 		total_npcs += (d["npcs"] as Array).size()
-		total_bridges += (d.get("bridges", []) as Array).size()
+		if not (d.get("bridges", []) as Array).is_empty():
+			bridge_realms += 1
 		var t := TerrainGen.new(d)
 		var s: Vector2 = d["spawn"]
 		var f0: Dictionary = d["flats"][0]
@@ -375,24 +376,25 @@ func test_terrain() -> void:
 	check(realms.size() == 6, "all 6 realms covered (人妖冥魔仙神)")
 	check(styles.size() == 7, "all 7 distinct terrain topologies present")
 	check(total_npcs >= 28, "rich named NPCs across 6 realms (got %d)" % total_npcs)
-	check(total_bridges >= 20, "3D bridges across realms (got %d)" % total_bridges)
-	# 验证 7 种截然不同的宏观地形特征
+	check(bridge_realms == 1, "ONLY Mingjie uses river+bridge motif (got %d)" % bridge_realms)
+	# 验证 7 种截然不同的宏观地形特征（彻底告别桥+河套皮）
 	var t_qy := TerrainGen.new(RegionDefs.get_def("qingyun"))
-	check(t_qy.height(0, -195) > t_qy.height(0, 175) + 20.0, "qingyun climbs 20m+ from south valley to north summit")
+	check(t_qy.height(0, -195) > t_qy.height(0, 170) + 20.0, "qingyun climbs 20m+ from village to summit")
 	var t_lx := TerrainGen.new(RegionDefs.get_def("luoxia"))
-	check(t_lx.height(140, 0) > t_lx.height(0, 0) + 25.0, "luoxia red-rock canyon walls tower 25m+ over gorge")
+	var cx0 := t_lx.canyon_center_x(110.0)
+	check(t_lx.height(cx0 + 80.0, 110.0) > t_lx.height(cx0, 110.0) + 35.0, "luoxia slot canyon sheer walls tower 35m+ on flanks")
 	var t_yj := TerrainGen.new(RegionDefs.get_def("yaojie"))
-	check(t_yj.height(0, -75) < TerrainGen.WATER_LEVEL, "yaojie emerald lake channels submerged")
+	check(t_yj.height(0, 50) > 5.0 and t_yj.height(0, -18) > 20.0, "yaojie dry primordial forest hills & central tree knoll")
 	var t_ming := TerrainGen.new(RegionDefs.get_def("mingjie"))
 	var rx := t_ming.river_center_x(0.0)
 	check(t_ming.height(rx, 0.0) < TerrainGen.WATER_LEVEL, "mingjie River Styx carved below water level")
 	check(t_ming.zone_at(rx, 0.0) == "lake", "mingjie River Styx zone marked water")
 	var t_mj := TerrainGen.new(RegionDefs.get_def("mojie"))
-	check(t_mj.height(80, -60) < TerrainGen.WATER_LEVEL, "mojie boiling lava caldera sea submerged")
+	check(t_mj.height(0, -195) > t_mj.height(0, 170) + 25.0, "mojie solid volcanic fortress climbs 25m+ to crater citadel")
 	var t_xj := TerrainGen.new(RegionDefs.get_def("xianjie"))
-	check(t_xj.height(0, -70) < TerrainGen.WATER_LEVEL, "xianjie Yaochi sea submerged")
+	check(t_xj.height(0, -175) > 35.0 and t_xj.height(140, 180) < -5.0, "xianjie marble mountain rises high above cloud sea")
 	var t_sj := TerrainGen.new(RegionDefs.get_def("shenjie"))
-	check(t_sj.height(0, -85) < -12.0, "shenjie star-abyss void deep below floating shards")
+	check(t_sj.height(0, 0) > 15.0 and t_sj.height(280, 0) < -30.0, "shenjie cosmic plateau suspended over deep space void")
 
 
 func test_assets() -> void:

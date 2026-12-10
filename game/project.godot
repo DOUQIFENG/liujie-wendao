@@ -6,8 +6,8 @@ config_version=5
 [application]
 
 config/name="六界问道"
-config/description="三渲二六界自由修仙 · 640m六界异域大世界 · 凡人开局非线性奇遇 · 心法主动运功 · 品阶功法宝器 · 国风UI重制 —— v0.4"
-config/version="0.4.0"
+config/description="三渲二六界自由修仙 · 7大完全独立640m异域地貌 · 凡人开局非线性奇遇 · 心法主动运功 · 品阶功法宝器 · 国风UI重制 —— v0.4.1"
+config/version="0.4.1"
 run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.png"

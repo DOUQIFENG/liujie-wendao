@@ -30,6 +30,7 @@ var _ascending := false
 var _detect_t := 0.0
 var _guards_spawned := false
 var _rng := RandomNumberGenerator.new()
+var _cosmic_rings: Array = []
 
 
 func _ready() -> void:
@@ -51,6 +52,7 @@ func _ready() -> void:
 	_build_terrain()
 	_build_water()
 	_build_bridges()
+	_build_realm_landmarks()
 	_build_props()
 	_scatter()
 	_build_peaks()
@@ -359,6 +361,431 @@ func _build_bridges() -> void:
 					lighting.register_point_light(mid + Vector3(0, 3.0, 0), glow_col, 1.6, 18.0, style in ["stone", "obsidian", "starlight"])
 
 
+# ============================================================
+# 六界专属大型地标建筑与异域奇观（让每个界域彻底独一无二！）
+# ============================================================
+func _build_realm_landmarks() -> void:
+	if def.get("cloud_sea", false):
+		_build_cloud_sea()
+	if not (def.get("stairs", []) as Array).is_empty():
+		_build_stairs()
+	if not (def.get("village_stalls", []) as Array).is_empty():
+		_build_village_stalls()
+	if not (def.get("canyon_arches", []) as Array).is_empty():
+		_build_canyon_arches()
+	if not (def.get("forest_roots", []) as Array).is_empty():
+		_build_forest_roots()
+	if not (def.get("fortress_walls", []) as Array).is_empty() or not (def.get("lava_fissures", []) as Array).is_empty():
+		_build_demon_fortress()
+	if def.get("cosmic_ruins", false):
+		_build_cosmic_ruins()
+
+
+## 仙界专属：翻涌白金云海 + 环绕山崖的立体云涛 + 浮空仙亭云岛
+func _build_cloud_sea() -> void:
+	var cy := float(def.get("cloud_sea_y", -10.0))
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(1800.0, 1800.0)
+	pm.subdivide_width = 72
+	pm.subdivide_depth = 72
+	mi.mesh = pm
+	var sm := ShaderMaterial.new()
+	sm.shader = preload("res://shaders/cloud_sea.gdshader")
+	sm.set_shader_parameter("cloud_light", Color(1.0, 0.98, 0.94, 1.0))
+	sm.set_shader_parameter("cloud_shade", Color(0.58, 0.76, 0.96, 1.0))
+	sm.set_shader_parameter("cloud_deep", Color(0.36, 0.58, 0.88, 1.0))
+	sm.set_shader_parameter("height", 14.0)
+	mi.material_override = sm
+	mi.position = Vector3(0.0, cy + 8.0, 0.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	# 紧贴白玉云台左右两侧翻涌的 3D 立体云涛
+	var puffs := []
+	for i in 72:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var z := _rng.randf_range(-220.0, 210.0)
+		var x := side * _rng.randf_range(38.0, 125.0)
+		var base_asc := clampf((220.0 - z) / 440.0, 0.0, 1.0) * 28.0
+		var y := _rng.randf_range(base_asc + 1.0, base_asc + 12.0)
+		var s := _rng.randf_range(4.2, 8.6)
+		puffs.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s * 1.4, s * 0.75, s)), Vector3(x, y, z)))
+	_multimesh("cloud_puff", puffs, false)
+	# 远侧凌空悬浮的仙界云岛（衬托身处九重云霄之巅）
+	var sky_isls := []
+	for pos_v: Vector3 in [Vector3(-82, 24, 110), Vector3(84, 28, 105), Vector3(-96, 36, 15), Vector3(96, 38, 10), Vector3(-88, 48, -90), Vector3(88, 50, -95)]:
+		sky_isls.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * 1.8), pos_v))
+	_multimesh("floating_island", sky_isls, false)
+
+
+## 人界青云 & 仙界上清专属：可真实行走的宏伟登仙青石阶 / 汉白玉天梯（含护栏与灯柱）
+func _build_stairs() -> void:
+	var stairs: Array = def.get("stairs", [])
+	for st in stairs:
+		var a2: Vector2 = st["a"]
+		var b2: Vector2 = st["b"]
+		var w := float(st.get("w", 11.0))
+		var is_jade := str(st.get("style", "stone")) == "jade"
+		var ya := ground_y(a2.x, a2.y)
+		var yb := ground_y(b2.x, b2.y)
+		var p_a := Vector3(a2.x, ya, a2.y)
+		var p_b := Vector3(b2.x, yb, b2.y)
+		var horiz := Vector3(b2.x - a2.x, 0.0, b2.y - a2.y)
+		var hlen := horiz.length()
+		if hlen < 2.0:
+			continue
+		var dir := horiz / hlen
+		var right := Vector3(-dir.z, 0.0, dir.x)
+		var span := p_b - p_a
+		var fwd := span.normalized()
+		var up_v := right.cross(fwd).normalized()
+		var basis := Basis(right, up_v, -fwd)
+
+		var step_mat := Toon.make(Color(0.92, 0.91, 0.86) if is_jade else Color(0.68, 0.66, 0.60), {"outline": true})
+		var rail_mat := Toon.make(Color(0.96, 0.78, 0.34) if is_jade else Color(0.42, 0.40, 0.38), {"outline": true})
+		var lamp_mat := Fx.glow_mat(Color(1.0, 0.92, 0.56) if is_jade else Color(1.0, 0.80, 0.42))
+
+		var root := Node3D.new()
+		add_child(root)
+		# 光滑可步行斜坡基底（保证角色上阶梯丝滑不卡脚）
+		var ramp := MeshInstance3D.new()
+		var rbm := BoxMesh.new()
+		rbm.size = Vector3(w, 0.8, span.length() + 1.5)
+		ramp.mesh = rbm
+		ramp.material_override = step_mat
+		ramp.transform = Transform3D(basis, (p_a + p_b) * 0.5 - up_v * 0.35)
+		ramp.create_trimesh_collision()
+		root.add_child(ramp)
+
+		# 清晰可见的阶梯台阶踏面
+		var steps := 18
+		for i in steps:
+			var t := (float(i) + 0.5) / float(steps)
+			var pos := p_a.lerp(p_b, t)
+			var smi := MeshInstance3D.new()
+			var sbm := BoxMesh.new()
+			sbm.size = Vector3(w - 0.6, 0.42, hlen / float(steps) + 0.4)
+			smi.mesh = sbm
+			smi.material_override = step_mat
+			smi.position = pos + Vector3(0.0, 0.06, 0.0)
+			smi.rotation.y = atan2(dir.x, dir.z)
+			root.add_child(smi)
+
+		# 两侧雕花扶手与灯柱
+		for side: float in [-1.0, 1.0]:
+			var rmi := MeshInstance3D.new()
+			var rail_bm := BoxMesh.new()
+			rail_bm.size = Vector3(0.55, 1.15, span.length() + 1.0)
+			rmi.mesh = rail_bm
+			rmi.material_override = rail_mat
+			rmi.transform = Transform3D(basis, (p_a + p_b) * 0.5 + right * (side * (w * 0.5 + 0.1)) + up_v * 0.65)
+			root.add_child(rmi)
+			for k in [0, 1, 2, 3]:
+				var pt := float(k) / 3.0
+				var ppos: Vector3 = p_a.lerp(p_b, pt) + right * (side * (w * 0.5 + 0.1))
+				var pillar := MeshInstance3D.new()
+				var pbm := BoxMesh.new()
+				pbm.size = Vector3(0.75, 2.5, 0.75)
+				pillar.mesh = pbm
+				pillar.material_override = rail_mat
+				pillar.position = ppos + Vector3(0.0, 1.25, 0.0)
+				root.add_child(pillar)
+				var orb := MeshInstance3D.new()
+				var om := SphereMesh.new()
+				om.radius = 0.28
+				om.height = 0.56
+				orb.mesh = om
+				orb.material_override = lamp_mat
+				orb.position = ppos + Vector3(0.0, 2.75, 0.0)
+				root.add_child(orb)
+
+
+## 山村坊市 / 冥界茶棚木构摊位（让起点广场充满烟火气，告别光秃空地！）
+func _build_village_stalls() -> void:
+	var wood_mat := Toon.make(Color(0.46, 0.28, 0.16), {"outline": true})
+	var lamp_col := Color(0.42, 0.92, 1.0) if region_id == "mingjie" else Color(1.0, 0.80, 0.38)
+	var lamp_mat := Fx.glow_mat(lamp_col)
+	for st in def.get("village_stalls", []):
+		var pos2: Vector2 = st["pos"]
+		var yaw := deg_to_rad(float(st.get("yaw", 0.0)))
+		var roof_col: Color = st.get("color", Color(0.76, 0.24, 0.2))
+		var roof_mat := Toon.make(roof_col, {"outline": true})
+		var root := Node3D.new()
+		root.position = Vector3(pos2.x, ground_y(pos2.x, pos2.y), pos2.y)
+		root.rotation.y = yaw
+		add_child(root)
+		# 四根立柱
+		for cx: float in [-2.2, 2.2]:
+			for cz: float in [-1.3, 1.3]:
+				var post := MeshInstance3D.new()
+				var bm := BoxMesh.new()
+				bm.size = Vector3(0.24, 3.3, 0.24)
+				post.mesh = bm
+				post.material_override = wood_mat
+				post.position = Vector3(cx, 1.65, cz)
+				root.add_child(post)
+		# 斜坡布篷屋顶
+		var roof := MeshInstance3D.new()
+		var rbm := BoxMesh.new()
+		rbm.size = Vector3(5.4, 0.24, 3.6)
+		roof.mesh = rbm
+		roof.material_override = roof_mat
+		roof.position = Vector3(0.0, 3.45, 0.0)
+		roof.rotation.x = deg_to_rad(10.0)
+		root.add_child(roof)
+		# 货柜长案
+		var counter := MeshInstance3D.new()
+		var cbm := BoxMesh.new()
+		cbm.size = Vector3(4.2, 1.0, 1.1)
+		counter.mesh = cbm
+		counter.material_override = wood_mat
+		counter.position = Vector3(0.0, 0.5, 0.6)
+		counter.create_convex_collision()
+		root.add_child(counter)
+		# 檐下挂灯
+		for lx: float in [-1.8, 1.8]:
+			var lorb := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.24
+			sm.height = 0.48
+			lorb.mesh = sm
+			lorb.material_override = lamp_mat
+			lorb.position = Vector3(lx, 2.9, 1.35)
+			root.add_child(lorb)
+
+
+## 落霞大峡谷专属：凌空横跨 56m 赤壁绝崖之上的天然丹霞巨石拱门！
+func _build_canyon_arches() -> void:
+	var arch_mat := Toon.make(Color(0.72, 0.34, 0.20), {"outline": true})
+	var arch_mat2 := Toon.make(Color(0.58, 0.25, 0.16), {"outline": true})
+	for ar in def.get("canyon_arches", []):
+		var p2: Vector2 = ar["pos"]
+		var span := float(ar.get("span", 66.0))
+		var ah := float(ar.get("height", 26.0))
+		var thick := float(ar.get("thick", 5.5))
+		var yaw := deg_to_rad(float(ar.get("yaw", 0.0)))
+		var base_y := ground_y(p2.x, p2.y)
+		var root := Node3D.new()
+		root.position = Vector3(p2.x, base_y, p2.y)
+		root.rotation.y = yaw
+		add_child(root)
+		var segs := 13
+		for i in segs:
+			var t := float(i) / float(segs - 1)  # 0..1
+			var x := lerpf(-span * 0.5, span * 0.5, t)
+			var y := sin(t * PI) * ah + 4.0
+			var slope := cos(t * PI) * PI * ah / span
+			var angle := atan(slope)
+			var seg := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			var seg_w := (span / float(segs - 1)) * 1.35
+			var seg_t := thick * (1.28 - 0.38 * sin(t * PI))
+			bm.size = Vector3(seg_w, seg_t, thick * 1.45)
+			seg.mesh = bm
+			seg.material_override = arch_mat if i % 2 == 0 else arch_mat2
+			seg.position = Vector3(x, y, 0.0)
+			seg.rotation.z = angle
+			root.add_child(seg)
+
+
+## 万妖青丘专属：横跨苔藓林道上空的巨型盘绕古树根拱门 + 浮游翠绿妖灵光点！
+func _build_forest_roots() -> void:
+	var bark_mat := Toon.make(Color(0.32, 0.22, 0.15), {"outline": true})
+	var moss_mat := Toon.make(Color(0.22, 0.58, 0.30), {"outline": true})
+	var glow_mat := Fx.glow_mat(Color(0.40, 1.0, 0.72))
+	for rt in def.get("forest_roots", []):
+		var p2: Vector2 = rt["pos"]
+		var span := float(rt.get("span", 36.0))
+		var ah := float(rt.get("height", 15.0))
+		var yaw := deg_to_rad(float(rt.get("yaw", 0.0)))
+		var base_y := ground_y(p2.x, p2.y)
+		var root := Node3D.new()
+		root.position = Vector3(p2.x, base_y, p2.y)
+		root.rotation.y = yaw
+		add_child(root)
+		var segs := 14
+		for i in segs:
+			var t := float(i) / float(segs - 1)
+			var x := lerpf(-span * 0.5, span * 0.5, t)
+			var y := sin(t * PI) * ah
+			var z := sin(t * TAU) * 2.2
+			var slope := cos(t * PI) * PI * ah / span
+			var mi := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			var rad := lerpf(1.7, 0.9, sin(t * PI))
+			cm.top_radius = rad * 0.9
+			cm.bottom_radius = rad
+			cm.height = (span / float(segs - 1)) * 1.45
+			mi.mesh = cm
+			mi.material_override = bark_mat if i % 3 != 0 else moss_mat
+			mi.position = Vector3(x, y, z)
+			mi.rotation.z = atan(slope) - PI * 0.5
+			root.add_child(mi)
+			if i in [4, 7, 10]:
+				var orb := MeshInstance3D.new()
+				var sm := SphereMesh.new()
+				sm.radius = 0.34
+				sm.height = 0.68
+				orb.mesh = sm
+				orb.material_override = glow_mat
+				orb.position = Vector3(x, y - 1.6, z)
+				root.add_child(orb)
+
+
+## 九幽魔域专属：尖刺黑曜石魔城城墙、烈焰烽火堡垒 + 地表龟裂炽红熔岩火缝！
+func _build_demon_fortress() -> void:
+	var wall_mat := Toon.make(Color(0.14, 0.09, 0.12), {"outline": true})
+	var trim_mat := Toon.make(Color(0.28, 0.11, 0.14), {"outline": true})
+	var lava_mat := Fx.glow_mat(Color(1.0, 0.36, 0.08))
+	var fire_mat := Fx.glow_mat(Color(1.0, 0.52, 0.12))
+
+	# 1. 黑曜魔城城墙与烽火堡垒
+	for wl_def in def.get("fortress_walls", []):
+		var a2: Vector2 = wl_def["a"]
+		var b2: Vector2 = wl_def["b"]
+		var wh := float(wl_def.get("h", 14.0))
+		var span2 := b2 - a2
+		var wlen := span2.length()
+		if wlen < 2.0:
+			continue
+		var mid2 := (a2 + b2) * 0.5
+		var my := (ground_y(a2.x, a2.y) + ground_y(b2.x, b2.y)) * 0.5
+		var yaw := atan2(span2.x, span2.y)
+
+		var wall := MeshInstance3D.new()
+		var wbm := BoxMesh.new()
+		wbm.size = Vector3(3.4, wh, wlen)
+		wall.mesh = wbm
+		wall.material_override = wall_mat
+		wall.position = Vector3(mid2.x, my + wh * 0.38, mid2.y)
+		wall.rotation.y = yaw
+		wall.create_convex_collision()
+		add_child(wall)
+
+		# 城墙中段发光血魔符纹条
+		var stripe := MeshInstance3D.new()
+		var sbm := BoxMesh.new()
+		sbm.size = Vector3(3.65, 0.65, wlen * 0.94)
+		stripe.mesh = sbm
+		stripe.material_override = lava_mat
+		stripe.position = Vector3(mid2.x, my + wh * 0.58, mid2.y)
+		stripe.rotation.y = yaw
+		add_child(stripe)
+
+		# 城墙两端尖刺黑曜箭塔 + 熊熊烈焰烽火台
+		for ep: Vector2 in [a2, b2]:
+			var ey := ground_y(ep.x, ep.y)
+			var tower := MeshInstance3D.new()
+			var tbm := BoxMesh.new()
+			tbm.size = Vector3(6.2, wh + 6.5, 6.2)
+			tower.mesh = tbm
+			tower.material_override = trim_mat
+			tower.position = Vector3(ep.x, ey + (wh + 6.5) * 0.42, ep.y)
+			tower.create_convex_collision()
+			add_child(tower)
+			var flame := MeshInstance3D.new()
+			var fsm := SphereMesh.new()
+			fsm.radius = 1.65
+			fsm.height = 3.2
+			flame.mesh = fsm
+			flame.material_override = fire_mat
+			flame.position = Vector3(ep.x, ey + wh + 4.4, ep.y)
+			add_child(flame)
+			if lighting:
+				lighting.register_point_light(flame.position + Vector3(0, 1.5, 0), Color(1.0, 0.36, 0.12), 2.4, 28.0, true)
+
+	# 2. 地表龟裂发光熔岩火缝（紧贴实心焦黑火山地面，绝非整片海面！）
+	for lf in def.get("lava_fissures", []):
+		var a2: Vector2 = lf["a"]
+		var b2: Vector2 = lf["b"]
+		var fw := float(lf.get("w", 2.4))
+		var segs := 10
+		for i in segs:
+			var t0 := float(i) / float(segs)
+			var t1 := float(i + 1) / float(segs)
+			var p0 := a2.lerp(b2, t0) + Vector2(sin(t0 * PI * 3.0) * 3.2, 0.0)
+			var p1 := a2.lerp(b2, t1) + Vector2(sin(t1 * PI * 3.0) * 3.2, 0.0)
+			var c0 := Vector3(p0.x, ground_y(p0.x, p0.y) + 0.14, p0.y)
+			var c1 := Vector3(p1.x, ground_y(p1.x, p1.y) + 0.14, p1.y)
+			var seg_v := c1 - c0
+			var slen := seg_v.length()
+			if slen < 0.2:
+				continue
+			var fwd := seg_v / slen
+			var r_v := Vector3(-fwd.z, 0.0, fwd.x).normalized()
+			var u_v := r_v.cross(fwd).normalized()
+			var crack := MeshInstance3D.new()
+			var cbm := BoxMesh.new()
+			cbm.size = Vector3(fw * (0.7 + 0.4 * sin(t0 * PI)), 0.16, slen + 0.35)
+			crack.mesh = cbm
+			crack.material_override = lava_mat
+			crack.transform = Transform3D(Basis(r_v, u_v, -fwd), (c0 + c1) * 0.5)
+			add_child(crack)
+
+
+## 太初神墟专属：深空反重力悬浮巨石阵列 + 苍穹三重巨型旋转太初星环！
+func _build_cosmic_ruins() -> void:
+	var slab_mat := Toon.make(Color(0.28, 0.22, 0.48), {"outline": true})
+	var gold_ring_mat := Fx.glow_mat(Color(1.0, 0.84, 0.42))
+	var violet_ring_mat := Fx.glow_mat(Color(0.74, 0.48, 1.0))
+
+	# 1. 苍穹三重巨型倾斜发光星环（在 _process 中缓缓旋转，视觉震撼度拉满！）
+	var ring_specs := [
+		{"r": 54.0, "thick": 1.15, "pos": Vector3(0.0, 56.0, -35.0), "rot": Vector3(22.0, 10.0, 18.0), "mat": gold_ring_mat, "spd": 0.14},
+		{"r": 86.0, "thick": 1.45, "pos": Vector3(0.0, 62.0, -55.0), "rot": Vector3(-30.0, 25.0, -24.0), "mat": violet_ring_mat, "spd": -0.09},
+		{"r": 124.0, "thick": 1.75, "pos": Vector3(0.0, 68.0, -70.0), "rot": Vector3(14.0, -18.0, 35.0), "mat": gold_ring_mat, "spd": 0.06},
+	]
+	for rs in ring_specs:
+		var rmi := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = float(rs["r"]) - float(rs["thick"])
+		tm.outer_radius = float(rs["r"]) + float(rs["thick"])
+		tm.rings = 48
+		tm.ring_segments = 12
+		rmi.mesh = tm
+		rmi.material_override = rs["mat"]
+		rmi.position = rs["pos"]
+		var rot_d: Vector3 = rs["rot"]
+		rmi.rotation_degrees = rot_d
+		rmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rmi)
+		_cosmic_rings.append({"node": rmi, "spd": float(rs["spd"])})
+
+	# 2. 满天悬浮倾斜的反重力巨石与破碎浮空神庙断壁（围绕玩家视野与四周星渊高低错落悬空！）
+	var isl_xforms := []
+	for i in 44:
+		var ang := TAU * float(i) / 44.0 + _rng.randf_range(-0.1, 0.1)
+		var dist := _rng.randf_range(38.0, 235.0)
+		var x := cos(ang) * dist
+		var z := sin(ang) * dist - 10.0
+		var base_y := maxf(ground_y(x, z), 10.0)
+		var h_off := _rng.randf_range(12.0, 56.0)
+		if i % 3 == 0:
+			var sc := _rng.randf_range(0.9, 2.4)
+			isl_xforms.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * sc), Vector3(x, base_y + h_off, z)))
+		else:
+			var slab := MeshInstance3D.new()
+			var sbm := BoxMesh.new()
+			var sx := _rng.randf_range(3.5, 12.0)
+			var sy := _rng.randf_range(1.6, 5.5)
+			var sz := _rng.randf_range(3.5, 11.0)
+			sbm.size = Vector3(sx, sy, sz)
+			slab.mesh = sbm
+			slab.material_override = slab_mat
+			slab.position = Vector3(x, base_y + h_off, z)
+			slab.rotation_degrees = Vector3(_rng.randf_range(-28.0, 28.0), _rng.randf_range(0.0, 360.0), _rng.randf_range(-28.0, 28.0))
+			add_child(slab)
+			# 浮石底部紫色反重力法阵光条
+			var glow := MeshInstance3D.new()
+			var gbm := BoxMesh.new()
+			gbm.size = Vector3(sx * 0.72, 0.35, sz * 0.72)
+			glow.mesh = gbm
+			glow.material_override = violet_ring_mat
+			glow.position = Vector3(0.0, -sy * 0.52, 0.0)
+			slab.add_child(glow)
+	_multimesh("floating_island", isl_xforms, false)
+
+
 func _place(model: String, x: float, z: float, yaw_deg := 0.0, scale := 1.0) -> Node3D:
 	var n := ModelLib.spawn(model)
 	add_child(n)
@@ -559,21 +986,24 @@ func _add_cylinder_collider(pos: Vector3, r: float, h: float) -> void:
 
 
 func _build_peaks() -> void:
-	var xf := []
-	for i in def["peaks"]:
-		var a := TAU * float(i) / float(def["peaks"]) + _rng.randf_range(-0.15, 0.15)
-		var r := _rng.randf_range(345.0, 465.0)
-		var s := _rng.randf_range(1.6, 3.6)
-		var x := cos(a) * r
-		var z := sin(a) * r
-		xf.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(1.1, 1.8), s)), Vector3(x, ground_y(x, z) - 12.0, z)))
-	_multimesh("karst_peak", xf)
-	var clouds := []
-	for i in 24:
-		var a := _rng.randf() * TAU
-		var r := _rng.randf_range(120.0, 440.0)
-		clouds.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(3.5, 7.0)), Vector3(cos(a) * r, _rng.randf_range(85.0, 140.0), sin(a) * r)))
-	_multimesh("cloud_puff", clouds, false)
+	var n_peaks := int(def["peaks"])
+	if n_peaks > 0:
+		var xf := []
+		for i in n_peaks:
+			var a := TAU * float(i) / float(n_peaks) + _rng.randf_range(-0.15, 0.15)
+			var r := _rng.randf_range(345.0, 465.0)
+			var s := _rng.randf_range(1.6, 3.6)
+			var x := cos(a) * r
+			var z := sin(a) * r
+			xf.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(1.1, 1.8), s)), Vector3(x, ground_y(x, z) - 12.0, z)))
+		_multimesh("karst_peak", xf)
+	if not def.get("cosmic_ruins", false):
+		var clouds := []
+		for i in 24:
+			var a := _rng.randf() * TAU
+			var r := _rng.randf_range(120.0, 440.0)
+			clouds.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(3.5, 7.0)), Vector3(cos(a) * r, _rng.randf_range(85.0, 140.0), sin(a) * r)))
+		_multimesh("cloud_puff", clouds, false)
 
 
 # ============================================================
@@ -874,6 +1304,10 @@ func ascend_now() -> void:
 
 
 func _process(delta: float) -> void:
+	for cr in _cosmic_rings:
+		var rn: Node3D = cr["node"]
+		if is_instance_valid(rn):
+			rn.rotate_y(float(cr["spd"]) * delta)
 	if player == null:
 		return
 	if hud.is_modal_open():
