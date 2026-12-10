@@ -614,7 +614,8 @@ static func _build_wilderness_micro_landmarks(reg: Node) -> void:
 			var ang := float(k) * golden + float(reg.def.get("seed", 1)) * 0.13
 			candidates.append(Vector2(cos(ang) * rad, sin(ang) * rad))
 
-	var target_count := 24
+	var is_web := OS.has_feature("web")
+	var target_count := 14 if is_web else 24
 	var idx := 0
 	for c in candidates:
 		if placed.size() >= target_count:
@@ -777,7 +778,8 @@ static func _scatter_dense_groves(reg: Node) -> void:
 			grove_rocks = ["cliff_arch_rock", "rock_b", "rock_a"]
 
 	# A. 近景环带繁茂生态（玩家周围 24m ~ 240m：立即在镜头前景与中景呈现葱郁层次！）
-	var near_flora := 480 if rid not in ["xianjie", "shenjie"] else 220
+	var is_web := OS.has_feature("web")
+	var near_flora := (200 if is_web else 480) if rid not in ["xianjie", "shenjie"] else (110 if is_web else 220)
 	for _i in near_flora:
 		var ang := rng.randf() * TAU
 		var r := rng.randf_range(20.0, 230.0)
@@ -804,7 +806,7 @@ static func _scatter_dense_groves(reg: Node) -> void:
 		var sc := rng.randf_range(g_min * 1.05, g_max * 1.25)
 		push.call(ground_mdl, Vector3(x, gy - 0.05, z), rng.randf() * TAU, sc)
 
-	var near_trees := 95 if rid not in ["xianjie", "shenjie"] else 42
+	var near_trees := (48 if is_web else 95) if rid not in ["xianjie", "shenjie"] else (24 if is_web else 42)
 	for _i in near_trees:
 		var ang := rng.randf() * TAU
 		var r := rng.randf_range(34.0, 250.0)
@@ -823,7 +825,7 @@ static func _scatter_dense_groves(reg: Node) -> void:
 			sc = rng.randf_range(0.75, 1.35)
 		push.call(mdl, Vector3(x, gy - 0.14, z), rng.randf() * TAU, sc)
 
-	# B. 全图 2400m 42 片有机林海 / 竹林 / 奇石群落（走到世界任何角落都郁郁葱葱、绝不荒芜！）
+	# B. 全图 2400m 44 片有机林海 / 竹林 / 奇石群落（走到世界任何角落都郁郁葱葱、绝不荒芜！）
 	var grove_centers: Array[Vector2] = []
 	if rid in ["xianjie", "shenjie"]:
 		for isl in reg.def.get("islands", []):
@@ -831,8 +833,9 @@ static func _scatter_dense_groves(reg: Node) -> void:
 			grove_centers.append(ip + Vector2(18.0, -14.0))
 			grove_centers.append(ip + Vector2(-20.0, 16.0))
 	else:
-		for g_i in 44:
-			var t := (float(g_i) + 0.5) / 44.0
+		var g_total := 22 if is_web else 44
+		for g_i in g_total:
+			var t := (float(g_i) + 0.5) / float(g_total)
 			var rad := lerpf(110.0, TerrainGen.HALF * 0.89, sqrt(t))
 			var ang := float(g_i) * 2.3999632 + 1.15
 			var gx := cos(ang) * rad
@@ -840,9 +843,10 @@ static func _scatter_dense_groves(reg: Node) -> void:
 			if reg.terrain.zone_at(gx, gz) == "wild":
 				grove_centers.append(Vector2(gx, gz))
 
+	var per_grove_trees := 8 if is_web else 14
 	for gc in grove_centers:
-		# 每片群落种 14 棵树/竹/柳 + 4 块奇石 + 26 簇地表花草/灵菇/彼岸花
-		for _t in 14:
+		# 每片群落种 14(Web 8) 棵树/竹/柳 + 4 块奇石 + 26 簇地表花草/灵菇/彼岸花
+		for _t in per_grove_trees:
 			var a := rng.randf() * TAU
 			var d := rng.randf_range(4.0, 52.0)
 			var x := gc.x + cos(a) * d

@@ -155,11 +155,12 @@ func _ready() -> void:
 
 func _apply_quality() -> void:
 	var q := GameState.graphics_quality
+	var is_web := OS.has_feature("web")
 	if sun:
 		sun.shadow_enabled = q >= 1
-		sun.directional_shadow_max_distance = 110.0 if q == 1 else 165.0
+		sun.directional_shadow_max_distance = 75.0 if is_web else (110.0 if q == 1 else 165.0)
 	if _env:
-		_env.glow_enabled = q >= 1
+		_env.glow_enabled = (q >= 1) and not is_web
 		_env.adjustment_enabled = q >= 1
 
 

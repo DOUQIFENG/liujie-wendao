@@ -26,7 +26,7 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 	env.fog_light_color = Color(0.86, 0.91, 0.97)
 	env.fog_density = 0.0011
 	env.fog_sky_affect = 0.0
-	env.glow_enabled = true
+	env.glow_enabled = not OS.has_feature("web")
 	env.glow_intensity = 0.65
 	env.glow_bloom = 0.14
 	env.glow_hdr_threshold = 0.98
@@ -40,16 +40,17 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 	sun.rotation_degrees = Vector3(-38, -150, 0)
 	sun.light_color = Color(1.0, 0.95, 0.86)
 	sun.light_energy = 0.96
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not OS.has_feature("web")
 	sun.directional_shadow_max_distance = 300.0
 	parent.add_child(sun)
 
-	# 云海
+	# 云海（WebGL2 使用 56x56 轻量化网格，手机浏览器丝滑不卡顿）
 	var cloud := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(2400, 2400)
-	pm.subdivide_width = 180
-	pm.subdivide_depth = 180
+	var csub := 56 if OS.has_feature("web") else 120
+	pm.subdivide_width = csub
+	pm.subdivide_depth = csub
 	cloud.mesh = pm
 	var cm := ShaderMaterial.new()
 	cm.shader = preload("res://shaders/cloud_sea.gdshader")
