@@ -38,18 +38,20 @@ body {
 }
 
 #status {
-	background-color: #242424;
+	background: radial-gradient(circle at 50% 42%, #182236 0%, #090d16 78%);
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
 	align-items: center;
 	visibility: hidden;
+	font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
 #status-splash {
-	max-height: 100%;
-	max-width: 100%;
+	max-height: 44%;
+	max-width: 72%;
 	margin: auto;
+	opacity: 0.92;
 }
 
 #status-splash.show-image--false {
@@ -57,8 +59,8 @@ body {
 }
 
 #status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
+	height: auto;
+	width: auto;
 	object-fit: contain;
 }
 
@@ -70,10 +72,49 @@ body {
 	display: none;
 }
 
+#status-title {
+	position: absolute;
+	top: 14%;
+	color: #f3e6c4;
+	font-size: clamp(22px, 4vw, 34px);
+	font-weight: 700;
+	letter-spacing: 6px;
+	text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+	z-index: 2;
+}
+
+#status-sub {
+	position: absolute;
+	bottom: 16%;
+	color: #e4c989;
+	font-size: clamp(13px, 2.2vw, 16px);
+	text-align: center;
+	padding: 0 16px;
+	z-index: 2;
+}
+
+#status-tip {
+	position: absolute;
+	bottom: 5%;
+	color: rgba(210, 220, 235, 0.72);
+	font-size: 12px;
+	text-align: center;
+	padding: 0 16px;
+	z-index: 2;
+}
+
+#status-tip a {
+	color: #f4d382;
+	text-decoration: underline;
+}
+
 #status-progress {
-	bottom: 10%;
-	width: 50%;
+	bottom: 11%;
+	width: min(460px, 76%);
+	height: 10px;
 	margin: 0 auto;
+	accent-color: #dfb860;
+	z-index: 2;
 }
 
 #status-notice {
@@ -87,13 +128,12 @@ body {
 	overflow: hidden;
 	padding: 1rem;
 	text-align: center;
-	z-index: 1;
+	z-index: 3;
 }
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
-<link rel="manifest" href="index.manifest.json">
-
+<script>if('serviceWorker' in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister();});});}if('caches' in window){caches.keys().then(function(ks){ks.forEach(function(k){caches.delete(k);});});}</script>
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -105,14 +145,17 @@ body {
 		</noscript>
 
 		<div id="status">
+			<div id="status-title">六 界 问 道</div>
 			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
+			<div id="status-sub">正在载入 v0.7.0 山河画境高清版资源，请稍候…</div>
 			<progress id="status-progress"></progress>
+			<div id="status-tip">首次加载约 60MB（含 47 套 3D 模型与古风配乐）· 手机推荐横屏游玩 · 亦可<a href="liujie-wendao-v0.7.0-android.apk">下载安卓原版 APK</a></div>
 			<div id="status-notice"></div>
 		</div>
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":19952048,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":24267756,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -199,12 +242,19 @@ const engine = new Engine(GODOT_CONFIG);
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}
 	} else {
+		const statusSub = document.getElementById('status-sub');
 		setStatusMode('progress');
 		engine.startGame({
 			'onProgress': function (current, total) {
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
 					statusProgress.max = total;
+					if (statusSub) {
+						const pct = Math.min(100, Math.round((current / total) * 100));
+						const curMb = (current / 1048576).toFixed(1);
+						const totMb = (total / 1048576).toFixed(1);
+						statusSub.textContent = pct >= 100 ? '资源载入完成，正在启动六界引擎…' : ('正在载入 v0.7.0 高清资源：' + pct + '% (' + curMb + ' / ' + totMb + ' MB)');
+					}
 				} else {
 					statusProgress.removeAttribute('value');
 					statusProgress.removeAttribute('max');
