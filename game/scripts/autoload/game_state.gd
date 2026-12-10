@@ -1,6 +1,6 @@
 extends Node
-## 全局游戏状态：修炼（放置）、正魔路线、业力/通缉、魂伤、心魔、背包、存档。
-## 设计对应策划案第四章（修炼）与第六章（魔修系统）。
+## 全局游戏状态：凡人开局、心法主动运功修炼（绝非自动挂机）、品阶功法与宝器、
+## 出身命格、正魔路线、业力/通缉、魂伤、心魔、存档。
 
 signal changed
 signal message(text: String, color: Color)
@@ -15,7 +15,7 @@ const LINGEN := [
 	{"name": "伪灵根", "mult": 0.8, "weight": 20},
 ]
 
-# ---- 修炼 ----
+# ---- 修炼（必须装备心法并主动运功） ----
 var realm_idx := 0
 var stage := 0
 var xiuwei := 0.0
@@ -23,9 +23,21 @@ var lingen := 2
 var meditating := false
 var region_qi_mult := 1.0
 
+# ---- 身世、心法、功法、宝器（带品阶） ----
+var origin := ""
+var destiny_tags: Array = []
+var equipped_xinfa := ""
+var owned_xinfas: Array = []
+var equipped_gongfa := "mortal_sword"
+var owned_gongfas: Array = ["mortal_sword"]
+var equipped_treasure := ""
+var owned_treasures: Array = []
+var treasure_refine := {}  # id -> int (0..5)
+var encounters_done := 0
+
 # ---- 正魔与流派 ----
 var demonic := false
-var school := "sword"  # "sword" 剑修 | "thunder" 雷法修
+var school := "sword"  # "sword" 剑修 | "thunder" 雷法修 | "demon" 噬魂流
 var karma := 0
 var gongde := 0
 var heart_demon := 0.0
@@ -33,7 +45,7 @@ var soul_injury_until := 0.0
 var concealed := false  # 敛息
 
 # ---- 资源 ----
-var lingshi := 50
+var lingshi := 40
 var herbs := 0
 var soul_crystals := 0
 var pills := {"juqi": 0, "huiyuan": 1, "guhun": 0}
@@ -69,18 +81,17 @@ func _process(delta: float) -> void:
 		save_game()
 
 
-## 修炼推进（可在测试中直接调用）
+## 修炼推进：只有装配心法并处于主动运功状态才会增长修为（取消无脑自动挂机）
 func tick(delta: float) -> void:
 	var req := required()
-	if xiuwei < req:
-		xiuwei = minf(req, xiuwei + cultivation_rate() * delta)
-	# 业力缓慢衰减
+	var rate := cultivation_rate()
+	if rate > 0.0 and xiuwei < req:
+		xiuwei = minf(req, xiuwei + rate * delta)
 	_karma_decay_acc += delta
 	if _karma_decay_acc >= 20.0:
 		_karma_decay_acc = 0.0
 		if karma > 0:
 			karma -= 1
-	# 心魔
 	_heart_decay_acc += delta
 	if _heart_decay_acc >= 30.0:
 		_heart_decay_acc = 0.0
@@ -89,14 +100,18 @@ func tick(delta: float) -> void:
 
 
 # ============================================================
-# 修炼
+# 凡人身份 & 心法修炼
 # ============================================================
+func is_mortal() -> bool:
+	return equipped_xinfa == "" and realm_idx == 0 and stage == 0 and xiuwei <= 0.01
+
+
 func required() -> float:
 	return RealmData.required_xiuwei(realm_idx, stage)
 
 
 func is_bottleneck() -> bool:
-	return xiuwei >= required() - 0.001
+	return not is_mortal() and xiuwei >= required() - 0.001
 
 
 func is_soul_injured() -> bool:
@@ -107,17 +122,33 @@ func soul_injury_left() -> float:
 	return maxf(0.0, soul_injury_until - Time.get_unix_time_from_system())
 
 
-func cultivation_rate() -> float:
+## 当前已装备心法的运功修炼速率（未装心法为 0）
+func xinfa_rate() -> float:
+	if equipped_xinfa == "" or not CodexData.XINFAS.has(equipped_xinfa):
+		return 0.0
+	var xf: Dictionary = CodexData.XINFAS[equipped_xinfa]
 	var r := RealmData.BASE_RATE * pow(2.6, realm_idx) * (1.0 + 0.15 * stage)
-	r *= LINGEN[lingen]["mult"]
+	r *= float(xf["rate"])
+	r *= float(LINGEN[lingen]["mult"])
 	r *= region_qi_mult
+	if origin != "" and CodexData.ORIGINS.has(origin):
+		r *= float(CodexData.ORIGINS[origin]["cult_mult"])
+	if equipped_treasure != "" and CodexData.TREASURES.has(equipped_treasure):
+		var tr: Dictionary = CodexData.TREASURES[equipped_treasure]
+		var ref_lv := int(treasure_refine.get(equipped_treasure, 0))
+		r *= float(tr.get("cult", 1.0)) * (1.0 + 0.05 * ref_lv)
 	if demonic:
 		r *= RealmData.DEMON_RATE_MULT
-	if meditating:
-		r *= RealmData.MEDITATE_MULT
 	if is_soul_injured():
 		r *= RealmData.SOUL_INJURY_MULT
-	return r
+	return r * RealmData.MEDITATE_MULT
+
+
+## 实际每秒修为增长：仅当装备心法且主动打坐运功时生效（不自动挂机！）
+func cultivation_rate() -> float:
+	if not meditating or equipped_xinfa == "":
+		return 0.0
+	return xinfa_rate()
 
 
 func add_xiuwei(amount: float, source := "") -> void:
@@ -129,15 +160,214 @@ func add_xiuwei(amount: float, source := "") -> void:
 
 
 func display_realm() -> String:
+	if is_mortal():
+		return "凡人 · 未入仙途"
 	return RealmData.full_name(realm_idx, stage, demonic)
 
 
+func path_title() -> String:
+	if is_mortal():
+		return "凡尘"
+	return "魔道" if demonic else "仙途"
+
+
 func lingen_name() -> String:
+	if is_mortal() and not flags.get("lingen_tested", false):
+		return "灵根未测"
 	return LINGEN[lingen]["name"]
 
 
-## 小境界突破：修为满即可，有失败率
+func origin_name() -> String:
+	if origin != "" and CodexData.ORIGINS.has(origin):
+		return str(CodexData.ORIGINS[origin]["name"])
+	return "布衣凡人"
+
+
+func add_destiny(tag: String) -> void:
+	if tag != "" and not destiny_tags.has(tag):
+		destiny_tags.append(tag)
+		changed.emit()
+
+
+func apply_origin(orig_id: String) -> void:
+	if not CodexData.ORIGINS.has(orig_id):
+		return
+	origin = orig_id
+	var od: Dictionary = CodexData.ORIGINS[orig_id]
+	lingshi = int(od["lingshi"])
+	add_destiny(str(od["tag"]))
+	var tr: String = str(od.get("treasure", ""))
+	if tr != "":
+		obtain_treasure(tr, true)
+	changed.emit()
+	realm_changed.emit()
+	save_game()
+
+
+# ============================================================
+# 心法 / 功法 / 宝器（品阶装备与炼器强化）
+# ============================================================
+func learn_xinfa(id: String, auto_equip := false) -> bool:
+	if not CodexData.XINFAS.has(id):
+		return false
+	if owned_xinfas.has(id):
+		lingshi += 45
+		say("重复获得 %s，化作灵石 +45" % CodexData.format_item(CodexData.XINFAS[id]), Color(0.95, 0.85, 0.5))
+		changed.emit()
+		return false
+	owned_xinfas.append(id)
+	var xf: Dictionary = CodexData.XINFAS[id]
+	say("习得心法 %s！" % CodexData.format_item(xf), CodexData.tier_color(int(xf["tier"])))
+	if auto_equip or equipped_xinfa == "":
+		equip_xinfa(id)
+	changed.emit()
+	save_game()
+	return true
+
+
+func equip_xinfa(id: String) -> bool:
+	if not owned_xinfas.has(id) or not CodexData.XINFAS.has(id):
+		return false
+	var was_mortal := is_mortal()
+	equipped_xinfa = id
+	var xf: Dictionary = CodexData.XINFAS[id]
+	if was_mortal:
+		say("运转 %s，引气入体！你正式踏入【%s】！" % [CodexData.format_item(xf), display_realm()], Color(0.55, 0.95, 1.0))
+	else:
+		say("切换主修心法：%s（运功效率 ×%.2f）" % [CodexData.format_item(xf), float(xf["rate"])], CodexData.tier_color(int(xf["tier"])))
+	if str(xf.get("path", "")) == "demon" and not demonic:
+		add_karma(15)
+		say("此乃魔道心法，运转之际隐隐滋生煞气（业力 +15，可在修炼面板入魔）。", Color(0.92, 0.45, 0.85))
+	realm_changed.emit()
+	changed.emit()
+	save_game()
+	return true
+
+
+func learn_gongfa(id: String, auto_equip := false) -> bool:
+	if not CodexData.GONGFAS.has(id):
+		return false
+	if owned_gongfas.has(id):
+		lingshi += 45
+		say("重复领悟 %s，化作灵石 +45" % CodexData.format_item(CodexData.GONGFAS[id]), Color(0.95, 0.85, 0.5))
+		changed.emit()
+		return false
+	owned_gongfas.append(id)
+	var gf: Dictionary = CodexData.GONGFAS[id]
+	say("习得功法 %s！" % CodexData.format_item(gf), CodexData.tier_color(int(gf["tier"])))
+	var cur_tier := int(CodexData.GONGFAS[equipped_gongfa]["tier"]) if CodexData.GONGFAS.has(equipped_gongfa) else -1
+	if auto_equip or int(gf["tier"]) > cur_tier:
+		equip_gongfa(id)
+	changed.emit()
+	save_game()
+	return true
+
+
+func equip_gongfa(id: String) -> bool:
+	if not owned_gongfas.has(id) or not CodexData.GONGFAS.has(id):
+		return false
+	equipped_gongfa = id
+	var gf: Dictionary = CodexData.GONGFAS[id]
+	var new_set := str(gf["set"])
+	if new_set == "demon" and not demonic:
+		school = "demon"
+		add_karma(10)
+	else:
+		school = new_set
+	say("装配攻伐功法：%s（攻击倍率 ×%.2f）" % [CodexData.format_item(gf), float(gf["atk_mult"])], CodexData.tier_color(int(gf["tier"])))
+	path_changed.emit()
+	realm_changed.emit()
+	changed.emit()
+	save_game()
+	return true
+
+
+func obtain_treasure(id: String, auto_equip := false) -> bool:
+	if not CodexData.TREASURES.has(id):
+		return false
+	if owned_treasures.has(id):
+		lingshi += 55
+		say("重复得获 %s，折换灵石 +55" % CodexData.format_item(CodexData.TREASURES[id]), Color(0.95, 0.85, 0.5))
+		changed.emit()
+		return false
+	owned_treasures.append(id)
+	var tr: Dictionary = CodexData.TREASURES[id]
+	say("得获宝器 %s！" % CodexData.format_item(tr), CodexData.tier_color(int(tr["tier"])))
+	var cur_tier := int(CodexData.TREASURES[equipped_treasure]["tier"]) if CodexData.TREASURES.has(equipped_treasure) else -1
+	if auto_equip or equipped_treasure == "" or int(tr["tier"]) > cur_tier:
+		equip_treasure(id)
+	changed.emit()
+	save_game()
+	return true
+
+
+func equip_treasure(id: String) -> bool:
+	if not owned_treasures.has(id) or not CodexData.TREASURES.has(id):
+		return false
+	equipped_treasure = id
+	var tr: Dictionary = CodexData.TREASURES[id]
+	var lv := int(treasure_refine.get(id, 0))
+	var tag := (" +%d" % lv) if lv > 0 else ""
+	say("祭炼佩戴宝器：%s%s" % [CodexData.format_item(tr), tag], CodexData.tier_color(int(tr["tier"])))
+	realm_changed.emit()
+	changed.emit()
+	save_game()
+	return true
+
+
+func refine_treasure(id: String) -> Dictionary:
+	if not owned_treasures.has(id) or not CodexData.TREASURES.has(id):
+		return {"ok": false, "msg": "未拥有该宝器"}
+	var lv := int(treasure_refine.get(id, 0))
+	if lv >= 5:
+		return {"ok": false, "msg": "该宝器已祭炼至圆满（+5）"}
+	var tr: Dictionary = CodexData.TREASURES[id]
+	var cost := 50 + int(tr["tier"]) * 45 + lv * 55
+	if lingshi < cost:
+		return {"ok": false, "msg": "灵石不足（需要 %d 灵石）" % cost}
+	lingshi -= cost
+	treasure_refine[id] = lv + 1
+	realm_changed.emit()
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": "%s 炼器升阶成功！当前强化 +%d（属性全面提升 +15%%）" % [CodexData.format_item(tr), lv + 1]}
+
+
+func xinfa_label() -> String:
+	if equipped_xinfa == "" or not CodexData.XINFAS.has(equipped_xinfa):
+		return "无心法（需寻机缘获得）"
+	return CodexData.format_item(CodexData.XINFAS[equipped_xinfa])
+
+
+func gongfa_label() -> String:
+	if equipped_gongfa == "" or not CodexData.GONGFAS.has(equipped_gongfa):
+		return "凡人拳脚"
+	return CodexData.format_item(CodexData.GONGFAS[equipped_gongfa])
+
+
+func treasure_label() -> String:
+	if equipped_treasure == "" or not CodexData.TREASURES.has(equipped_treasure):
+		return "未佩戴宝器"
+	var lv := int(treasure_refine.get(equipped_treasure, 0))
+	return CodexData.format_item(CodexData.TREASURES[equipped_treasure]) + ((" +%d" % lv) if lv > 0 else "")
+
+
+func _has_demonic_manual() -> bool:
+	for x in owned_xinfas:
+		if CodexData.XINFAS.has(x) and str(CodexData.XINFAS[x].get("path", "")) == "demon":
+			return true
+	for g in owned_gongfas:
+		if CodexData.GONGFAS.has(g) and str(CodexData.GONGFAS[g].get("set", "")) == "demon":
+			return true
+	return false
+
+
+# ============================================================
+# 突破
+# ============================================================
 func try_minor_breakthrough() -> Dictionary:
+	if is_mortal():
+		return {"ok": false, "reason": "凡躯尚未习得心法，无法引气突破"}
 	if not is_bottleneck():
 		return {"ok": false, "reason": "修为尚未圆满"}
 	if stage >= 3:
@@ -164,12 +394,13 @@ func major_requirements() -> Dictionary:
 	return {"herbs": r["break_herbs"], "souls": r["break_souls"]}
 
 
-## 大境界突破前置检查：修为圆满 + 灵草（正道）或 魂晶（魔修亦可用灵草）
 func can_major_breakthrough() -> Dictionary:
+	if is_mortal():
+		return {"ok": false, "reason": "需先习得心法并修炼至炼气圆满"}
 	if stage < 3 or not is_bottleneck():
 		return {"ok": false, "reason": "需达到%s圆满且修为已满" % RealmData.realm_name(realm_idx, demonic)}
 	if realm_idx >= RealmData.REALMS.size() - 1:
-		return {"ok": false, "reason": "渡劫飞升尚未开放"}
+		return {"ok": false, "reason": "已登临太初绝巅"}
 	var req := major_requirements()
 	if herbs >= req["herbs"]:
 		return {"ok": true, "cost": "herbs"}
@@ -212,8 +443,8 @@ func fail_major_breakthrough() -> void:
 func can_enter_demonic() -> Dictionary:
 	if demonic:
 		return {"ok": false, "reason": "已是魔修"}
-	if realm_idx < 1 and not flags.get("debug_unlock_demon", false):
-		return {"ok": false, "reason": "需筑基期方可修习魔功"}
+	if realm_idx < 1 and not _has_demonic_manual() and not flags.get("debug_unlock_demon", false):
+		return {"ok": false, "reason": "需筑基期，或通过奇遇/黑市获得魔道心法功法方可入魔"}
 	return {"ok": true}
 
 
@@ -224,13 +455,20 @@ func enter_demonic() -> void:
 	concealed = false
 	heart_demon = 20.0
 	flags["ever_demonic"] = true
-	say("你翻开了魔功残卷……血气翻涌，修炼速度大增，但天地已不容你。", Color(0.85, 0.3, 0.9))
+	if owned_xinfas.is_empty():
+		owned_xinfas.append("chixue_yangsha")
+		equipped_xinfa = "chixue_yangsha"
+	if not owned_gongfas.has("xuesha_shihun"):
+		owned_gongfas.append("xuesha_shihun")
+	equipped_gongfa = "xuesha_shihun"
+	school = "demon"
+	say("你踏入魔道……血气翻涌，噬魂夺元速度倍增，但正道天地已不容你。", Color(0.85, 0.3, 0.9))
 	path_changed.emit()
+	realm_changed.emit()
 	changed.emit()
 	save_game()
 
 
-## 回头是岸：跌落一个大境界，清空魂晶与业力
 func leave_demonic() -> void:
 	if not demonic:
 		return
@@ -243,6 +481,8 @@ func leave_demonic() -> void:
 	soul_crystals = 0
 	karma = 0
 	heart_demon = 0.0
+	school = "sword"
+	equipped_gongfa = "mortal_sword"
 	say("你散去魔功，回头是岸。境界跌落至 %s。" % display_realm(), Color(0.7, 0.9, 1.0))
 	path_changed.emit()
 	realm_changed.emit()
@@ -263,14 +503,13 @@ func add_karma(n: int) -> void:
 	changed.emit()
 
 
-## 摄魂收益（策划案 6.4）。soul_quality: 0 残魂 1 生魂 2 元魂 3 真灵
-func devour_soul(target_realm: int, soul_quality: int, is_mortal := false, realm_mult := 1.0) -> Dictionary:
+func devour_soul(target_realm: int, soul_quality: int, is_mortal_tgt := false, realm_mult := 1.0) -> Dictionary:
 	var diff := realm_idx - target_realm
 	var gain := RealmData.required_xiuwei(target_realm, 1) * (0.18 + 0.08 * soul_quality) * realm_mult
 	var karma_gain := 25 + 15 * soul_quality
-	if is_mortal:
+	if is_mortal_tgt:
 		karma_gain *= 4
-	if diff >= 2:  # 境界差过大：无收益，业力×5
+	if diff >= 2:
 		gain = 0.0
 		karma_gain *= 5
 	var crystals := int(round((1 + soul_quality) * realm_mult))
@@ -285,7 +524,6 @@ func devour_soul(target_realm: int, soul_quality: int, is_mortal := false, realm
 	return {"xiuwei": gain, "crystals": crystals, "karma": karma_gain}
 
 
-## 正道超度魂魄
 func purify_soul(target_realm: int, realm_mult := 1.0) -> void:
 	gongde += int(round((5 + 3 * target_realm) * realm_mult))
 	add_xiuwei(RealmData.required_xiuwei(target_realm, 0) * 0.06 * realm_mult, "超度亡魂")
@@ -295,7 +533,7 @@ func set_school(s: String) -> void:
 	if s != "sword" and s != "thunder":
 		return
 	school = s
-	say("功法切换为：%s" % ("正道剑修" if s == "sword" else "法修·天雷诀"), Color(0.7, 0.9, 1.0))
+	say("招式流派切换为：%s" % ("正道剑修" if s == "sword" else "法修·天雷诀"), Color(0.7, 0.9, 1.0))
 	path_changed.emit()
 	changed.emit()
 	save_game()
@@ -328,10 +566,32 @@ func cure_soul_injury() -> void:
 
 
 # ============================================================
-# 战斗属性
+# 战斗属性（叠加 境界 + 出身 + 心法 + 功法品阶 + 宝器及炼器强化）
 # ============================================================
 func player_stats() -> Dictionary:
 	var s := RealmData.stats_for(realm_idx, stage)
+	if is_mortal():
+		s["hp"] *= 0.72
+		s["qi"] *= 0.5
+		s["atk"] *= 0.75
+	if origin != "" and CodexData.ORIGINS.has(origin):
+		var od: Dictionary = CodexData.ORIGINS[origin]
+		s["hp"] *= float(od["hp_mult"])
+		s["atk"] *= float(od["atk_mult"])
+	if equipped_xinfa != "" and CodexData.XINFAS.has(equipped_xinfa):
+		var xf: Dictionary = CodexData.XINFAS[equipped_xinfa]
+		s["hp"] += float(xf["hp_bonus"])
+		s["qi"] += float(xf["qi_bonus"])
+		s["atk"] += float(xf["atk_bonus"])
+	if equipped_gongfa != "" and CodexData.GONGFAS.has(equipped_gongfa):
+		var gf: Dictionary = CodexData.GONGFAS[equipped_gongfa]
+		s["atk"] *= float(gf["atk_mult"])
+	if equipped_treasure != "" and CodexData.TREASURES.has(equipped_treasure):
+		var tr: Dictionary = CodexData.TREASURES[equipped_treasure]
+		var mult := 1.0 + 0.15 * float(treasure_refine.get(equipped_treasure, 0))
+		s["atk"] += float(tr["atk"]) * mult
+		s["def"] += float(tr["def"]) * mult
+		s["hp"] += float(tr["hp"]) * mult
 	if demonic:
 		s["atk"] *= 1.12
 		s["def"] *= 0.95
@@ -342,7 +602,7 @@ func player_stats() -> Dictionary:
 # 物品
 # ============================================================
 const SHOP := {
-	"juqi": {"name": "聚气丹", "price": 30, "desc": "服用后立即获得修为"},
+	"juqi": {"name": "聚气丹", "price": 30, "desc": "服用后立即获得修为（需已习得心法）"},
 	"huiyuan": {"name": "回元丹", "price": 20, "desc": "战斗中恢复气血与真元"},
 	"guhun": {"name": "固魂丹", "price": 60, "desc": "治愈魂伤"},
 }
@@ -362,7 +622,6 @@ func buy(item: String) -> bool:
 	return true
 
 
-## 魔界黑市：对魔修不拒售、不加价，亦可用魂晶直接换购
 func buy_black_market(item: String, use_crystal := false) -> bool:
 	if use_crystal:
 		var cost := 2 if item == "huiyuan" else (3 if item == "juqi" else 4)
@@ -388,6 +647,9 @@ func buy_black_market(item: String, use_crystal := false) -> bool:
 func use_pill(item: String) -> bool:
 	if pills.get(item, 0) <= 0:
 		return false
+	if item == "juqi" and equipped_xinfa == "":
+		say("凡躯未习心法，无法炼化聚气丹灵力！请先获取心法。", Color(1, 0.65, 0.4))
+		return false
 	pills[item] -= 1
 	match item:
 		"juqi":
@@ -411,13 +673,24 @@ func new_game() -> void:
 	stage = 0
 	xiuwei = 0.0
 	lingen = _roll_lingen()
+	origin = ""
+	destiny_tags = []
+	equipped_xinfa = ""
+	owned_xinfas = []
+	equipped_gongfa = "mortal_sword"
+	owned_gongfas = ["mortal_sword"]
+	equipped_treasure = ""
+	owned_treasures = []
+	treasure_refine = {}
+	encounters_done = 0
 	demonic = false
 	school = "sword"
 	karma = 0
 	gongde = 0
 	heart_demon = 0.0
 	soul_injury_until = 0.0
-	lingshi = 50
+	concealed = false
+	lingshi = 40
 	herbs = 0
 	soul_crystals = 0
 	pills = {"juqi": 0, "huiyuan": 1, "guhun": 0}
@@ -445,7 +718,12 @@ func _roll_lingen() -> int:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": 2, "realm_idx": realm_idx, "stage": stage, "xiuwei": xiuwei, "lingen": lingen,
+		"version": 4, "realm_idx": realm_idx, "stage": stage, "xiuwei": xiuwei, "lingen": lingen,
+		"origin": origin, "destiny_tags": destiny_tags,
+		"equipped_xinfa": equipped_xinfa, "owned_xinfas": owned_xinfas,
+		"equipped_gongfa": equipped_gongfa, "owned_gongfas": owned_gongfas,
+		"equipped_treasure": equipped_treasure, "owned_treasures": owned_treasures,
+		"treasure_refine": treasure_refine, "encounters_done": encounters_done,
 		"demonic": demonic, "school": school, "karma": karma, "gongde": gongde, "heart_demon": heart_demon,
 		"soul_injury_until": soul_injury_until, "lingshi": lingshi, "herbs": herbs,
 		"soul_crystals": soul_crystals, "pills": pills, "lundao_points": lundao_points,
@@ -460,13 +738,25 @@ func from_dict(d: Dictionary) -> void:
 	stage = int(d.get("stage", 0))
 	xiuwei = float(d.get("xiuwei", 0.0))
 	lingen = int(d.get("lingen", 2))
+	origin = str(d.get("origin", ""))
+	destiny_tags = Array(d.get("destiny_tags", []))
+	equipped_xinfa = str(d.get("equipped_xinfa", ""))
+	owned_xinfas = Array(d.get("owned_xinfas", []))
+	equipped_gongfa = str(d.get("equipped_gongfa", "mortal_sword"))
+	owned_gongfas = Array(d.get("owned_gongfas", ["mortal_sword"]))
+	if not owned_gongfas.has("mortal_sword"):
+		owned_gongfas.insert(0, "mortal_sword")
+	equipped_treasure = str(d.get("equipped_treasure", ""))
+	owned_treasures = Array(d.get("owned_treasures", []))
+	treasure_refine = d.get("treasure_refine", {})
+	encounters_done = int(d.get("encounters_done", 0))
 	demonic = bool(d.get("demonic", false))
 	school = str(d.get("school", "sword"))
 	karma = int(d.get("karma", 0))
 	gongde = int(d.get("gongde", 0))
 	heart_demon = float(d.get("heart_demon", 0.0))
 	soul_injury_until = float(d.get("soul_injury_until", 0.0))
-	lingshi = int(d.get("lingshi", 50))
+	lingshi = int(d.get("lingshi", 40))
 	herbs = int(d.get("herbs", 0))
 	soul_crystals = int(d.get("soul_crystals", 0))
 	pills = d.get("pills", pills)
@@ -477,14 +767,15 @@ func from_dict(d: Dictionary) -> void:
 	souls_devoured = int(d.get("souls_devoured", 0))
 	flags = d.get("flags", {})
 	current_region = str(d.get("current_region", "qingyun"))
+	var was_med := bool(d.get("meditating", false))
 	meditating = false
-	# 离线收益（策划案 4.1）：上限 12 小时，效率 60%
+	# 离线闭关收益：仅当离线前正在运功打坐且装备了心法才生效！
 	var saved_at := float(d.get("saved_at", Time.get_unix_time_from_system()))
 	var elapsed := clampf(Time.get_unix_time_from_system() - saved_at, 0.0, RealmData.OFFLINE_CAP_SEC)
 	pending_offline = 0.0
-	if elapsed > 60.0:
+	if was_med and equipped_xinfa != "" and elapsed > 60.0:
 		var before := xiuwei
-		xiuwei = minf(required(), xiuwei + cultivation_rate() * elapsed * 0.6)
+		xiuwei = minf(required(), xiuwei + xinfa_rate() * elapsed * 0.45)
 		pending_offline = xiuwei - before
 
 
@@ -512,7 +803,7 @@ func _notification(what: int) -> void:
 
 
 # ============================================================
-# 输入映射（代码注册，避免手写 project.godot 中冗长的 InputEvent）
+# 输入映射
 # ============================================================
 func _setup_inputs() -> void:
 	var keys := {
@@ -522,7 +813,7 @@ func _setup_inputs() -> void:
 		"attack": [KEY_J], "block": [KEY_K],
 		"skill_1": [KEY_Q, KEY_1], "skill_2": [KEY_E, KEY_2], "skill_3": [KEY_R, KEY_3],
 		"interact": [KEY_F], "lock_on": [KEY_TAB], "ascend": [KEY_T],
-		"panel": [KEY_C], "potion": [KEY_H], "menu": [KEY_ESCAPE],
+		"panel": [KEY_C], "potion": [KEY_H], "meditate": [KEY_Z], "menu": [KEY_ESCAPE],
 	}
 	var mouse := {"attack": MOUSE_BUTTON_LEFT, "block": MOUSE_BUTTON_RIGHT, "lock_on": MOUSE_BUTTON_MIDDLE}
 	for action in keys:

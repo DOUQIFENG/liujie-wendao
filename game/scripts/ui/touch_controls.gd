@@ -1,6 +1,6 @@
 class_name TouchControls
 extends CanvasLayer
-## 移动端触控层（虚拟摇杆 + 滑屏视角 + 战斗/御剑触控按键 + 交互浮钮）。
+## 移动端国风触控层（玄金罗盘摇杆 + 滑屏视角 + 战斗/御剑触控键 + 交互浮钮）。
 ## 手机/平板/触屏设备自动开启；PC 端亦可在 Esc 菜单或 --touch=1 中手动切换预览。
 
 static var enabled := false
@@ -128,10 +128,10 @@ func _build_joystick() -> void:
 	_joy_ring = _JoyVisual.new()
 	(_joy_ring as _JoyVisual).owner_ctrl = self
 	_joy_ring.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_joy_ring.offset_left = 48.0
-	_joy_ring.offset_top = -236.0
-	_joy_ring.offset_right = 228.0
-	_joy_ring.offset_bottom = -56.0
+	_joy_ring.offset_left = 44.0
+	_joy_ring.offset_top = -232.0
+	_joy_ring.offset_right = 224.0
+	_joy_ring.offset_bottom = -52.0
 	_joy_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_joy_ring)
 
@@ -142,17 +142,19 @@ func _round_btn(label_txt: String, diameter: float, accent: Color, on_down: Call
 	b.custom_minimum_size = Vector2(diameter, diameter)
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", int(clampf(diameter * 0.3, 15.0, 26.0)))
-	b.add_theme_color_override("font_color", Color(1.0, 0.98, 0.94))
-	b.add_theme_color_override("font_hover_color", Color(1.0, 0.95, 0.78))
-	b.add_theme_color_override("font_pressed_color", Color(1.0, 0.92, 0.65))
+	b.add_theme_color_override("font_color", UiKit.IVORY)
+	b.add_theme_color_override("font_hover_color", UiKit.GOLD_BRIGHT)
+	b.add_theme_color_override("font_pressed_color", UiKit.GOLD_BRIGHT)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.08, 0.12, 0.76)
+	sb.bg_color = Color(0.05, 0.07, 0.11, 0.82)
 	sb.border_color = accent
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(int(diameter * 0.5))
+	sb.shadow_color = Color(0, 0, 0, 0.45)
+	sb.shadow_size = 6
 	var sbp := sb.duplicate()
 	sbp.bg_color = accent.darkened(0.45)
-	sbp.bg_color.a = 0.88
+	sbp.bg_color.a = 0.90
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
 	b.add_theme_stylebox_override("pressed", sbp)
@@ -168,18 +170,21 @@ func _pill_btn(label_txt: String, w: float, h: float, accent: Color, on_press: C
 	b.text = label_txt
 	b.custom_minimum_size = Vector2(w, h)
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 15)
-	b.add_theme_color_override("font_color", Color(1.0, 0.98, 0.92))
-	b.add_theme_color_override("font_hover_color", Color(1.0, 0.92, 0.68))
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_color", UiKit.IVORY)
+	b.add_theme_color_override("font_hover_color", UiKit.GOLD_BRIGHT)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.09, 0.08, 0.13, 0.78)
+	sb.bg_color = Color(0.05, 0.07, 0.11, 0.84)
 	sb.border_color = accent
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(12)
+	sb.set_border_width_all(1)
+	sb.border_width_top = 2
+	sb.set_corner_radius_all(10)
 	sb.content_margin_left = 10
 	sb.content_margin_right = 10
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 5
 	var sbp := sb.duplicate()
-	sbp.bg_color = accent.darkened(0.5)
+	sbp.bg_color = accent.darkened(0.48)
 	b.add_theme_stylebox_override("normal", sb)
 	b.add_theme_stylebox_override("hover", sb)
 	b.add_theme_stylebox_override("pressed", sbp)
@@ -198,56 +203,57 @@ func _place_br(c: Control, ox: float, oy: float, w: float, h: float) -> void:
 
 
 func _build_region_buttons() -> void:
-	var atk_btn := _round_btn("攻", 92.0, Color(0.95, 0.55, 0.32), func(): trigger("attack"))
-	_place_br(atk_btn, -124.0, -126.0, 92.0, 92.0)
+	var atk_btn := _round_btn("攻", 92.0, Color(0.95, 0.50, 0.30), func(): trigger("attack"))
+	_place_br(atk_btn, -118.0, -116.0, 92.0, 92.0)
 
-	var dodge_btn := _round_btn("闪", 68.0, Color(0.55, 0.88, 1.0), func(): trigger("dodge"))
-	_place_br(dodge_btn, -124.0, -214.0, 68.0, 68.0)
+	var dodge_btn := _round_btn("闪", 68.0, Color(0.46, 0.88, 0.96), func(): trigger("dodge"))
+	_place_br(dodge_btn, -114.0, -204.0, 68.0, 68.0)
 
-	var block_btn := _round_btn("挡", 68.0, Color(0.96, 0.85, 0.45), func(): set_held("block", true), func(): set_held("block", false))
-	_place_br(block_btn, -208.0, -214.0, 68.0, 68.0)
+	var block_btn := _round_btn("挡", 68.0, UiKit.GOLD_BRIGHT, func(): set_held("block", true), func(): set_held("block", false))
+	_place_br(block_btn, -196.0, -204.0, 68.0, 68.0)
 
-	var jump_btn := _round_btn("跳", 62.0, Color(0.75, 0.94, 0.72), func(): trigger("jump"))
-	_place_br(jump_btn, -286.0, -208.0, 62.0, 62.0)
+	var jump_btn := _round_btn("跳", 62.0, Color(0.66, 0.94, 0.68), func(): trigger("jump"))
+	_place_br(jump_btn, -274.0, -198.0, 62.0, 62.0)
 
-	var lock_btn := _pill_btn("锁定", 66.0, 44.0, Color(0.95, 0.78, 0.5), func(): trigger("lock_on"))
-	_place_br(lock_btn, -366.0, -198.0, 66.0, 44.0)
+	var lock_btn := _pill_btn("锁定", 66.0, 42.0, UiKit.GOLD, func(): trigger("lock_on"))
+	_place_br(lock_btn, -354.0, -188.0, 66.0, 42.0)
 
-	# 顶部左侧快捷栏：修炼 / 丹药 / 御剑 / 菜单
+	# 顶部左侧快捷栏（置于修士玉牌下方，不重叠）：运功 / 藏经 / 丹药 / 御剑 / 菜单
 	var bar := HBoxContainer.new()
-	bar.position = Vector2(24, 146)
-	bar.add_theme_constant_override("separation", 8)
+	bar.position = Vector2(18, 174)
+	bar.add_theme_constant_override("separation", 6)
 	_root.add_child(bar)
-	bar.add_child(_pill_btn("修炼", 66.0, 38.0, Color(0.55, 0.85, 1.0), func(): trigger("panel")))
-	bar.add_child(_pill_btn("丹药", 66.0, 38.0, Color(0.55, 0.95, 0.65), func(): trigger("potion")))
-	bar.add_child(_pill_btn("御剑", 66.0, 38.0, Color(0.95, 0.85, 0.5), func(): trigger("ascend")))
-	bar.add_child(_pill_btn("菜单", 66.0, 38.0, Color(0.85, 0.82, 0.76), func(): trigger("menu")))
+	bar.add_child(_pill_btn("运功", 64.0, 36.0, UiKit.JADE_GLOW, func(): trigger("meditate")))
+	bar.add_child(_pill_btn("藏经", 64.0, 36.0, UiKit.GOLD, func(): trigger("panel")))
+	bar.add_child(_pill_btn("丹药", 64.0, 36.0, Color(0.48, 0.92, 0.64), func(): trigger("potion")))
+	bar.add_child(_pill_btn("御剑", 64.0, 36.0, Color(0.84, 0.70, 1.0), func(): trigger("ascend")))
+	bar.add_child(_pill_btn("菜单", 64.0, 36.0, UiKit.GOLD_DIM, func(): trigger("menu")))
 
 	# 中下交互/摄魂浮钮
-	_interact_btn = _pill_btn("交互", 240.0, 48.0, Color(1.0, 0.86, 0.42), func(): trigger("interact"))
+	_interact_btn = _pill_btn("交互", 250.0, 46.0, UiKit.GOLD_BRIGHT, func(): trigger("interact"))
 	_interact_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_interact_btn.offset_left = -120.0
-	_interact_btn.offset_top = -176.0
-	_interact_btn.offset_right = 120.0
-	_interact_btn.offset_bottom = -128.0
+	_interact_btn.offset_left = -125.0
+	_interact_btn.offset_top = -164.0
+	_interact_btn.offset_right = 125.0
+	_interact_btn.offset_bottom = -118.0
 	_interact_btn.visible = false
 	_root.add_child(_interact_btn)
 
 
 func _build_cloud_buttons() -> void:
-	var up_btn := _round_btn("升", 74.0, Color(0.55, 0.9, 1.0), func(): set_held("jump", true), func(): set_held("jump", false))
-	_place_br(up_btn, -112.0, -210.0, 74.0, 74.0)
+	var up_btn := _round_btn("升", 74.0, UiKit.JADE_GLOW, func(): set_held("jump", true), func(): set_held("jump", false))
+	_place_br(up_btn, -110.0, -208.0, 74.0, 74.0)
 
-	var down_btn := _round_btn("降", 74.0, Color(0.75, 0.82, 0.96), func(): set_held("descend", true), func(): set_held("descend", false))
-	_place_br(down_btn, -112.0, -122.0, 74.0, 74.0)
+	var down_btn := _round_btn("降", 74.0, Color(0.72, 0.80, 0.96), func(): set_held("descend", true), func(): set_held("descend", false))
+	_place_br(down_btn, -110.0, -120.0, 74.0, 74.0)
 
-	var boost_btn := _round_btn("疾飞", 78.0, Color(1.0, 0.82, 0.42), func(): set_held("dodge", true), func(): set_held("dodge", false))
-	_place_br(boost_btn, -206.0, -158.0, 78.0, 78.0)
+	var boost_btn := _round_btn("疾飞", 78.0, UiKit.GOLD_BRIGHT, func(): set_held("dodge", true), func(): set_held("dodge", false))
+	_place_br(boost_btn, -204.0, -156.0, 78.0, 78.0)
 
-	_interact_btn = _pill_btn("俯冲降落", 260.0, 52.0, Color(1.0, 0.86, 0.42), func(): trigger("interact"))
+	_interact_btn = _pill_btn("俯冲降落", 260.0, 50.0, UiKit.GOLD_BRIGHT, func(): trigger("interact"))
 	_interact_btn.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_interact_btn.offset_left = -130.0
-	_interact_btn.offset_top = -120.0
+	_interact_btn.offset_top = -118.0
 	_interact_btn.offset_right = 130.0
 	_interact_btn.offset_bottom = -68.0
 	_interact_btn.visible = false
@@ -323,8 +329,10 @@ class _JoyVisual extends Control:
 	func _draw() -> void:
 		var c := size * 0.5
 		var r := owner_ctrl._joy_radius if owner_ctrl else 72.0
-		draw_circle(c, r, Color(0.08, 0.09, 0.13, 0.45))
-		draw_arc(c, r, 0.0, TAU, 48, Color(0.95, 0.88, 0.72, 0.72), 2.5, true)
+		draw_circle(c, r, Color(0.04, 0.06, 0.10, 0.56))
+		draw_arc(c, r, 0.0, TAU, 56, UiKit.GOLD, 2.5, true)
+		draw_arc(c, r - 8.0, 0.0, TAU, 44, Color(0.86, 0.72, 0.42, 0.32), 1.0, true)
 		var off := owner_ctrl._joy_offset if owner_ctrl else Vector2.ZERO
-		draw_circle(c + off, 28.0, Color(0.96, 0.9, 0.76, 0.78))
-		draw_arc(c + off, 28.0, 0.0, TAU, 32, Color(0.2, 0.16, 0.14, 0.8), 2.0, true)
+		draw_circle(c + off, 27.0, Color(0.95, 0.88, 0.72, 0.85))
+		draw_arc(c + off, 27.0, 0.0, TAU, 32, UiKit.BRONZE, 2.5, true)
+		draw_circle(c + off, 10.0, Color(0.76, 0.18, 0.16, 0.55))

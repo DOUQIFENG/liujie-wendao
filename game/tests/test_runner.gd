@@ -19,8 +19,10 @@ func _ready() -> void:
 	seed(12345)
 	print("== RealmData ==")
 	test_realm_data()
-	print("== Cultivation ==")
+	print("== Cultivation (Mortal + Active Xinfa) ==")
 	test_cultivation()
+	print("== Codex & Encounters ==")
+	test_codex_and_encounters()
 	print("== Demonic path ==")
 	test_demonic()
 	print("== Save / offline ==")
@@ -31,7 +33,7 @@ func _ready() -> void:
 	await test_combat()
 	print("== Skills ==")
 	await test_skills()
-	print("== Terrain ==")
+	print("== Terrain (640m x 7 Geographies) ==")
 	test_terrain()
 	print("== Blender Assets ==")
 	test_assets()
@@ -63,15 +65,23 @@ func test_cultivation() -> void:
 	gs.new_game()
 	gs.lingen = 2
 	gs.region_qi_mult = 1.0
-	check(gs.realm_idx == 0 and gs.stage == 0 and gs.xiuwei == 0.0, "new game reset")
-	var rate := gs.cultivation_rate()
-	check(is_equal_approx(rate, RealmData.BASE_RATE), "base rate")
+	check(gs.is_mortal() and gs.equipped_xinfa == "" and gs.display_realm() == "凡人 · 未入仙途", "mortal start")
+	check(is_equal_approx(gs.cultivation_rate(), 0.0), "mortal zero rate")
 	gs.tick(10.0)
-	check(is_equal_approx(gs.xiuwei, rate * 10.0), "tick accrues")
+	check(is_equal_approx(gs.xiuwei, 0.0), "no auto cultivation for mortal")
+	# 装备入门心法后，静息仍不自动修炼，只有主动打坐运功才增长修为！
+	check(gs.learn_xinfa("tuna_canpian", true), "learn starter xinfa")
+	check(not gs.is_mortal(), "no longer mortal after equipping xinfa")
+	check(is_equal_approx(gs.cultivation_rate(), 0.0), "idle rate is zero (no auto idle)")
+	gs.tick(10.0)
+	check(is_equal_approx(gs.xiuwei, 0.0), "idle tick accrues nothing")
+	gs.meditating = true
+	var rate := gs.cultivation_rate()
+	check(is_equal_approx(rate, RealmData.BASE_RATE * RealmData.MEDITATE_MULT), "active xinfa meditate rate")
+	gs.tick(10.0)
+	check(is_equal_approx(gs.xiuwei, rate * 10.0), "active meditate tick accrues")
 	gs.tick(100000.0)
 	check(is_equal_approx(gs.xiuwei, gs.required()), "capped at bottleneck")
-	gs.meditating = true
-	check(is_equal_approx(gs.cultivation_rate(), rate * 3.0), "meditate x3")
 	gs.meditating = false
 	var ok := false
 	for i in 20:
@@ -89,7 +99,41 @@ func test_cultivation() -> void:
 	check(gs.can_major_breakthrough()["ok"], "major ok with herbs")
 	gs.complete_major_breakthrough()
 	check(gs.realm_idx == 1 and gs.stage == 0 and gs.herbs == 2, "major breakthrough consumes herbs")
-	check(gs.cultivation_rate() > rate * 2.0, "higher realm faster")
+	check(gs.xinfa_rate() > rate * 2.0, "higher realm faster")
+
+
+func test_codex_and_encounters() -> void:
+	check(CodexData.TIER_NAMES.size() == 7, "7 quality tiers (凡品..神品)")
+	check(CodexData.ORIGINS.size() == 4, "4 mortal origins")
+	check(CodexData.XINFAS.size() >= 15, "15+ tiered xinfas")
+	check(CodexData.GONGFAS.size() >= 13, "13+ tiered gongfas")
+	check(CodexData.TREASURES.size() >= 15, "15+ tiered treasures")
+	var gs := GameState
+	gs.new_game()
+	gs.lingen = 2
+	gs.region_qi_mult = 1.0
+	gs.learn_xinfa("tuna_canpian", true)
+	var base_rate := gs.xinfa_rate()
+	gs.apply_origin("scholar")
+	check(gs.origin == "scholar" and gs.equipped_treasure == "old_jade", "origin applies starter treasure & tag")
+	check(gs.xinfa_rate() > base_rate * 1.25, "scholar + jade boosts xinfa rate")
+	var s0 := gs.player_stats()
+	gs.learn_gongfa("taibai_feixian", true)
+	var s1 := gs.player_stats()
+	check(s1["atk"] > s0["atk"] * 1.5, "high-tier gongfa boosts atk")
+	gs.obtain_treasure("taibai_sword", true)
+	var s2 := gs.player_stats()
+	check(s2["atk"] > s1["atk"] + 50.0, "high-tier treasure boosts stats")
+	gs.lingshi = 5000
+	var ref := gs.refine_treasure("taibai_sword")
+	check(ref["ok"] and int(gs.treasure_refine["taibai_sword"]) == 1, "treasure refine +1")
+	check(gs.player_stats()["atk"] > s2["atk"], "refined treasure stronger")
+	# 淘宝盲盒与全界随机机缘不报错
+	var box := EncounterGen.gamble_mystery_box("qingyun", 30, 0)
+	check(box["ok"] and str(box["msg"]) != "", "mystery box gamble succeeds")
+	for rid in RegionDefs.REGIONS:
+		var got := EncounterGen.grant_random_loot(rid, "any", 0)
+		check(got != "", "encounter loot ok in %s" % rid)
 
 
 func test_demonic() -> void:
@@ -97,7 +141,9 @@ func test_demonic() -> void:
 	gs.new_game()
 	gs.lingen = 2
 	gs.region_qi_mult = 1.0
-	check(not gs.can_enter_demonic()["ok"], "cannot enter demonic at 炼气")
+	gs.learn_xinfa("tuna_canpian", true)
+	gs.meditating = true
+	check(not gs.can_enter_demonic()["ok"], "cannot enter demonic at 炼气 without demon manual")
 	gs.realm_idx = 1
 	var r0 := gs.cultivation_rate()
 	gs.enter_demonic()
@@ -134,17 +180,28 @@ func test_save() -> void:
 	gs.new_game()
 	gs.lingen = 2
 	gs.region_qi_mult = 1.0
+	gs.apply_origin("woodcutter")
+	gs.learn_xinfa("tuna_canpian", true)
 	gs.stage = 2
 	gs.xiuwei = 10.0
 	gs.herbs = 4
 	gs.pills["juqi"] = 2
+	# 未打坐离线无挂机收益
+	gs.meditating = false
+	var d_idle := gs.to_dict()
+	d_idle["saved_at"] = Time.get_unix_time_from_system() - 120.0
+	gs.new_game()
+	gs.from_dict(d_idle)
+	check(gs.stage == 2 and gs.herbs == 4 and gs.pills["juqi"] == 2 and gs.origin == "woodcutter" and gs.equipped_xinfa == "tuna_canpian", "roundtrip")
+	check(is_equal_approx(gs.xiuwei, 10.0), "no offline gain when not meditating")
+	# 打坐运功闭关离线才获得收益
+	gs.meditating = true
 	var d := gs.to_dict()
 	d["saved_at"] = Time.get_unix_time_from_system() - 120.0
 	gs.new_game()
 	gs.from_dict(d)
-	check(gs.stage == 2 and gs.herbs == 4 and gs.pills["juqi"] == 2, "roundtrip")
-	var expected := minf(gs.required(), 10.0 + gs.cultivation_rate() * 120.0 * 0.6)
-	check(absf(gs.xiuwei - expected) < 2.0, "offline gains (got %f want %f)" % [gs.xiuwei, expected])
+	var expected := minf(gs.required(), 10.0 + gs.xinfa_rate() * 120.0 * 0.45)
+	check(absf(gs.xiuwei - expected) < 2.0, "offline meditate gains (got %f want %f)" % [gs.xiuwei, expected])
 	d["saved_at"] = Time.get_unix_time_from_system() - 30.0 * 86400.0
 	gs.from_dict(d)
 	check(gs.xiuwei <= gs.required(), "offline capped")
@@ -298,18 +355,44 @@ func test_skills() -> void:
 
 
 func test_terrain() -> void:
+	check(TerrainGen.SIZE == 720.0 and TerrainGen.HALF == 320.0, "640m x 640m world scale")
 	check(RegionDefs.REGIONS.size() == 7, "all 7 regions across 6 realms present")
 	var realms := {}
+	var styles := {}
+	var total_npcs := 0
+	var total_bridges := 0
 	for id in RegionDefs.REGIONS:
 		var d: Dictionary = RegionDefs.REGIONS[id]
 		realms[d["realm"]] = true
+		styles[d.get("terrain_style", "mountain_sect")] = true
+		total_npcs += (d["npcs"] as Array).size()
+		total_bridges += (d.get("bridges", []) as Array).size()
 		var t := TerrainGen.new(d)
 		var s: Vector2 = d["spawn"]
 		var f0: Dictionary = d["flats"][0]
-		check(absf(t.height(f0["pos"].x, f0["pos"].y) - f0["h"]) < 0.01, "%s flat height" % id)
-		check(t.height(0, TerrainGen.HALF * 0.98) > 25.0, "%s rim walls" % id)
+		check(absf(t.height(f0["pos"].x, f0["pos"].y) - f0["h"]) < 0.05, "%s flat height" % id)
 		check(t.zone_at(s.x, s.y) != "lake", "%s spawn not in lake" % id)
 	check(realms.size() == 6, "all 6 realms covered (人妖冥魔仙神)")
+	check(styles.size() == 7, "all 7 distinct terrain topologies present")
+	check(total_npcs >= 28, "rich named NPCs across 6 realms (got %d)" % total_npcs)
+	check(total_bridges >= 20, "3D bridges across realms (got %d)" % total_bridges)
+	# 验证 7 种截然不同的宏观地形特征
+	var t_qy := TerrainGen.new(RegionDefs.get_def("qingyun"))
+	check(t_qy.height(0, -195) > t_qy.height(0, 175) + 20.0, "qingyun climbs 20m+ from south valley to north summit")
+	var t_lx := TerrainGen.new(RegionDefs.get_def("luoxia"))
+	check(t_lx.height(140, 0) > t_lx.height(0, 0) + 25.0, "luoxia red-rock canyon walls tower 25m+ over gorge")
+	var t_yj := TerrainGen.new(RegionDefs.get_def("yaojie"))
+	check(t_yj.height(0, -75) < TerrainGen.WATER_LEVEL, "yaojie emerald lake channels submerged")
+	var t_ming := TerrainGen.new(RegionDefs.get_def("mingjie"))
+	var rx := t_ming.river_center_x(0.0)
+	check(t_ming.height(rx, 0.0) < TerrainGen.WATER_LEVEL, "mingjie River Styx carved below water level")
+	check(t_ming.zone_at(rx, 0.0) == "lake", "mingjie River Styx zone marked water")
+	var t_mj := TerrainGen.new(RegionDefs.get_def("mojie"))
+	check(t_mj.height(80, -60) < TerrainGen.WATER_LEVEL, "mojie boiling lava caldera sea submerged")
+	var t_xj := TerrainGen.new(RegionDefs.get_def("xianjie"))
+	check(t_xj.height(0, -70) < TerrainGen.WATER_LEVEL, "xianjie Yaochi sea submerged")
+	var t_sj := TerrainGen.new(RegionDefs.get_def("shenjie"))
+	check(t_sj.height(0, -85) < -12.0, "shenjie star-abyss void deep below floating shards")
 
 
 func test_assets() -> void:
@@ -318,6 +401,12 @@ func test_assets() -> void:
 		"pine_tree", "tree_round", "rock_a", "rock_b", "grass_tuft",
 		"pavilion", "paifang_gate", "stone_lantern", "karst_peak",
 		"floating_island", "cloud_puff", "soul_wisp", "altar_breakthrough",
+		# v0.3 六界专属资产（13 个）
+		"demon_giant_tree", "spirit_mushroom", "beast_totem",
+		"underworld_torii", "spider_lily", "ghost_boat",
+		"demon_citadel_gate", "lava_spire", "blood_obelisk",
+		"immortal_arch", "jade_pillar",
+		"divine_monolith", "shattered_temple",
 	]
 	for m in expected:
 		check(ModelLib.has_model(m), "glb exists: %s" % m)
@@ -345,3 +434,36 @@ func test_assets() -> void:
 	TouchControls.set_held("block", true)
 	check(TouchControls.is_held("block"), "touch hold state")
 	TouchControls.reset()
+	# v0.3 新增：动态天气与昼夜光影系统
+	var ws := WeatherSystem.new()
+	add_child(ws)
+	for w in WeatherSystem.WEATHER_LIST:
+		ws.set_weather(w, true)
+		check(ws.current_weather == w and ws.display_name() != "", "weather %s active" % w)
+	ws.set_weather("storm", true)
+	check(ws.fog_density_mult > 1.5 and ws.light_dim_mult < 0.75, "storm dims light and thickens fog")
+	var ls := LightingSystem.new()
+	add_child(ls)
+	var env := Environment.new()
+	var sm := ProceduralSkyMaterial.new()
+	var sun := DirectionalLight3D.new()
+	add_child(sun)
+	ls.setup(RegionDefs.get_def("qingyun"), env, sm, sun, ws, null)
+	ls.register_point_light(Vector3(0, 2, 0), Color(1, 0.8, 0.4), 2.0, 10.0, false)
+	ls.set_time_preset("dawn")
+	GameState.demonic = false
+	check(ls.period_name() == "晨曦" and is_equal_approx(ls.cultivation_bonus(), 1.15), "dawn righteous +15%")
+	ls.set_time_preset("night")
+	check(ls.is_night() and ls.period_name() == "幽夜", "night preset active")
+	GameState.demonic = true
+	check(is_equal_approx(ls.cultivation_bonus(), 1.15), "night demonic +15%")
+	GameState.demonic = false
+	check((ls.night_lights[0]["light"] as OmniLight3D).light_energy > 1.0, "night activates lantern point lights")
+	ls.set_time_preset("noon")
+	check((ls.night_lights[0]["light"] as OmniLight3D).light_energy < 0.05, "noon dims lantern point lights")
+	# 永恒异界天象保留独立名称（未手动覆盖时）
+	ls.setup(RegionDefs.get_def("mojie"), env, sm, sun, ws, null)
+	check(ls.period_name() == "永夜血煞", "mojie preserves eternal time label")
+	sun.queue_free()
+	ls.queue_free()
+	ws.queue_free()

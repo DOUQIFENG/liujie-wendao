@@ -90,6 +90,22 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 			itint = Color(0.75, 0.72, 0.85)
 		if itint != Color(1, 1, 1):
 			Toon.set_instance_param(isl, "tint_color", itint)
+		var lm_map := {
+			"qingyun": "paifang_gate",
+			"luoxia": "blood_obelisk",
+			"yaojie": "demon_giant_tree",
+			"mingjie": "underworld_torii",
+			"mojie": "demon_citadel_gate",
+			"xianjie": "immortal_arch",
+			"shenjie": "divine_monolith",
+		}
+		var lm_name: String = lm_map.get(str(d["id"]), "")
+		if lm_name != "" and ModelLib.has_model(lm_name):
+			var lm := ModelLib.spawn(lm_name)
+			var sc := float(d["scale"])
+			lm.scale = Vector3.ONE * (sc * 0.42)
+			lm.position = Vector3(-sc * 0.5, sc * 0.26, -sc * 0.4)
+			root.add_child(lm)
 		var tw := root.create_tween().set_loops()
 		tw.tween_property(root, "position:y", root.position.y + 2.2, 3.0 + rng.randf()).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(root, "position:y", root.position.y, 3.0 + rng.randf()).set_trans(Tween.TRANS_SINE)

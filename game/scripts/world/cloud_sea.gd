@@ -11,7 +11,7 @@ var anim: ProcAnim
 var touch: TouchControls
 var islands: Array = []
 var prompt: Label
-var _help: Label
+var _help: Control
 var vel := Vector3.ZERO
 var _diving := false
 var _near = null
@@ -72,60 +72,60 @@ func _build_ui() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = UiKit.theme()
 	layer.add_child(root)
-	var title := UiKit.title_label("六界云海", 44, Color(1, 0.97, 0.9))
-	title.add_theme_constant_override("outline_size", 8)
-	title.add_theme_color_override("font_outline_color", Color(0.1, 0.1, 0.15, 0.75))
-	title.position = Vector2(28, 18)
-	root.add_child(title)
-	_help = UiKit.label("WASD 飞行  鼠标 转向  Space 上升  Ctrl 下降  Shift 疾飞  F 降落  Esc 释放鼠标点击右侧六界导引", 14, Color(1, 1, 1), true)
-	_help.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_help.position = Vector2(28, -42)
-	root.add_child(_help)
-	prompt = UiKit.label("", 26, Color(1, 0.95, 0.75), true)
+
+	# 左上：六界云海玉牌
+	var hdr_card := UiKit.hud_card(UiKit.GOLD, 10, 14, 10)
+	hdr_card.position = Vector2(20, 16)
+	root.add_child(hdr_card)
+	var hbox := HBoxContainer.new()
+	hbox.add_theme_constant_override("separation", 12)
+	hdr_card.add_child(hbox)
+	hbox.add_child(UiKit.seal_badge("云", UiKit.CINNABAR, 42))
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 2)
+	hbox.add_child(hv)
+	hv.add_child(UiKit.title_label("六界云海", 32, UiKit.IVORY))
+	hv.add_child(UiKit.label("御剑纵横六界 · 俯瞰七大异域浮岛", 12, Color(0.84, 0.90, 0.95), false))
+
+	var help_card := UiKit.hud_card(Color(0.65, 0.56, 0.38, 0.35), 6, 10, 5, Color(0.04, 0.05, 0.09, 0.65))
+	help_card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	help_card.offset_left = 20.0
+	help_card.offset_top = -46.0
+	help_card.offset_bottom = -14.0
+	help_card.add_child(UiKit.label("WASD 飞行  鼠标 转向  Space 上升  Ctrl 下降  Shift 疾飞  F 俯冲降落  Esc 释放鼠标点击右侧六界导引", 12, Color(0.92, 0.90, 0.84), false))
+	root.add_child(help_card)
+	_help = help_card
+
+	prompt = UiKit.label("", 24, UiKit.GOLD_BRIGHT, true)
 	prompt.set_anchors_preset(Control.PRESET_CENTER)
 	prompt.position = Vector2(-320, 140)
 	prompt.custom_minimum_size = Vector2(640, 0)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(prompt)
 
-	# 右上：六界导引（支持鼠标/触屏一键御剑飞往任意界域浮岛）
+	# 右上：六界导引玉匣（支持鼠标/触屏一键御剑飞往任意界域浮岛）
+	var nav_card := UiKit.hud_card(UiKit.GOLD, 10, 12, 10)
+	nav_card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	nav_card.offset_left = -252.0
+	nav_card.offset_top = 16.0
+	nav_card.offset_right = -18.0
+	root.add_child(nav_card)
+
 	var nav := VBoxContainer.new()
-	nav.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	nav.offset_left = -224.0
-	nav.offset_top = 18.0
-	nav.offset_right = -20.0
-	nav.offset_bottom = 390.0
 	nav.add_theme_constant_override("separation", 6)
-	root.add_child(nav)
-	var nhdr := UiKit.label("六界导引（点击飞往）", 15, Color(1.0, 0.93, 0.72), true)
-	nhdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	nav_card.add_child(nav)
+	var nhdr := UiKit.title_label("六界导引", 24, UiKit.GOLD_BRIGHT)
+	nhdr.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	nav.add_child(nhdr)
+	nav.add_child(UiKit.divider(UiKit.GOLD_DIM, 1.0))
 	for it in islands:
 		var dd: Dictionary = it["def"]
 		var entry = it
 		var label_txt := "%s · %s" % [dd["realm"], dd["name"]]
-		var btn := Button.new()
-		btn.text = label_txt
-		btn.custom_minimum_size = Vector2(196, 36)
-		btn.focus_mode = Control.FOCUS_NONE
-		btn.add_theme_font_size_override("font_size", 14)
-		btn.add_theme_color_override("font_color", Color(0.98, 0.97, 0.94))
-		btn.add_theme_color_override("font_hover_color", Color(1.0, 0.9, 0.55))
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = Color(0.08, 0.09, 0.14, 0.72)
-		sb.border_color = (dd.get("tint", Color.WHITE) as Color).lightened(0.2)
-		sb.set_border_width_all(1)
-		sb.set_corner_radius_all(6)
-		var sbh := sb.duplicate()
-		sbh.bg_color = Color(0.16, 0.18, 0.28, 0.88)
-		btn.add_theme_stylebox_override("normal", sb)
-		btn.add_theme_stylebox_override("hover", sbh)
-		btn.add_theme_stylebox_override("pressed", sbh)
-		btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-		var go_cb := func():
+		var accent := UiKit.realm_color(str(dd["realm"]))
+		var btn := UiKit.hud_btn(label_txt, func():
 			_auto_target = entry
-			GameState.say("御剑飞往【%s·%s】……" % [dd["realm"], dd["name"]], Color(0.7, 0.92, 1.0))
-		btn.pressed.connect(go_cb)
+			GameState.say("御剑飞往【%s·%s】……" % [dd["realm"], dd["name"]], Color(0.7, 0.92, 1.0)), accent, 208, 34)
 		nav.add_child(btn)
 
 

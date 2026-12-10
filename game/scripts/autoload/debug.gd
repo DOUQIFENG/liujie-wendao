@@ -15,6 +15,8 @@ var shot_path := ""
 var shot_delay := 4.0
 var quit_after := -1.0
 var cam_spec := ""
+var weather_override := ""
+var time_override := ""
 var args := {}
 var _mon_t := 0.0
 var _region_node: Node
@@ -35,11 +37,14 @@ func _ready() -> void:
 	shot_delay = float(args.get("shot-delay", "4"))
 	quit_after = float(args.get("quit-after", "-1"))
 	cam_spec = args.get("cam", "")
+	weather_override = args.get("weather", "")
+	time_override = args.get("time", "")
 	if args.has("touch"):
 		TouchControls.set_enabled(args["touch"] != "0")
 	if args.has("newgame"):
 		GameState.new_game()
-		GameState.flags["intro_done"] = true
+		if not args.has("story"):
+			GameState.flags["intro_done"] = true
 	if args.has("realm"):
 		GameState.realm_idx = int(args["realm"])
 	if args.has("stage"):
@@ -103,6 +108,8 @@ func on_cloud_sea_ready(c: Node) -> void:
 
 func on_region_ready(r: Node) -> void:
 	_region_node = r
+	if args.has("panel"):
+		r.open_cultivation_panel()
 	if scenario == "":
 		_apply_cam(r)
 		return
@@ -119,6 +126,8 @@ func on_region_ready(r: Node) -> void:
 			p.brain = _bot()
 			p.target = s
 		"fight", "demon":
+			if GameState.equipped_xinfa == "":
+				GameState.learn_xinfa("qingyun_yinqi", true)
 			if scenario == "demon":
 				GameState.realm_idx = max(GameState.realm_idx, 1)
 				GameState.enter_demonic()
@@ -132,6 +141,8 @@ func on_region_ready(r: Node) -> void:
 			p2.brain = _bot()
 			p2.setup_stats({"hp": p2.max_hp * 4.0, "qi": p2.max_qi, "atk": p2.atk * 1.5, "def": p2.def})
 		"trial":
+			if GameState.equipped_xinfa == "":
+				GameState.learn_xinfa("qingyun_yinqi", true)
 			GameState.stage = 3
 			GameState.xiuwei = GameState.required()
 			GameState.herbs = 10
@@ -143,6 +154,8 @@ func on_region_ready(r: Node) -> void:
 			r._start_trial()
 			p3.brain = _bot()
 		"meditate":
+			if GameState.equipped_xinfa == "":
+				GameState.learn_xinfa("tuna_canpian", true)
 			r.player.start_meditate()
 	_apply_cam(r)
 

@@ -56,6 +56,13 @@ static func color_for(set_name: String) -> Color:
 	return Color(0.55, 0.9, 1.0)
 
 
+static func _thunder_mult(f: Fighter) -> float:
+	var p := f.get_parent()
+	if p and "weather" in p and p.weather and p.weather.current_weather == "storm":
+		return 1.2
+	return 1.0
+
+
 static func execute(f: Fighter, id: String) -> void:
 	match id:
 		"jianqi":
@@ -80,18 +87,20 @@ static func execute(f: Fighter, id: String) -> void:
 			if f.target and is_instance_valid(f.target) and f.global_position.distance_to(f.target.global_position) < 16.0:
 				tgt_pos = f.target.global_position
 			var strike := func():
+				var tm := _thunder_mult(f)
 				Fx.lightning_bolt(tgt_pos, Color(0.7, 0.86, 1.0), 0.32)
 				for o in f.hostiles_in_radius(tgt_pos, 2.8):
-					o.take_hit(f, 1.85, 36.0, (o.global_position - tgt_pos).normalized(), 4.5)
+					o.take_hit(f, 1.85 * tm, 36.0, (o.global_position - tgt_pos).normalized(), 4.5)
 			f.begin_action("skill", "cast_big", 0.55, [[0.22, strike]])
 		"leidun":
 			var burst_cb := func():
+				var tm := _thunder_mult(f)
 				f.poise = f.max_poise
 				f.invuln = 0.25
 				Fx.ring(f.global_position, Color(0.72, 0.88, 1.0), 4.6, 0.55)
 				Fx.burst(f.global_position + Vector3(0, 1.1, 0), Color(0.72, 0.88, 1.0), 1.6, 0.35)
 				for o in f.hostiles_in_radius(f.global_position, 4.4):
-					o.take_hit(f, 1.25, 42.0, (o.global_position - f.global_position).normalized(), 9.0)
+					o.take_hit(f, 1.25 * tm, 42.0, (o.global_position - f.global_position).normalized(), 9.0)
 			f.begin_action("skill", "cast_big", 0.5, [[0.15, burst_cb]])
 		"leiyu":
 			var center2 := f.global_position + f.forward() * 5.0
@@ -170,6 +179,7 @@ static func _soul_domain_tick(f: Fighter) -> void:
 
 static func _thunder_storm(f: Fighter, center: Vector3) -> void:
 	var tree := f.get_tree()
+	var tm := _thunder_mult(f)
 	for i in 5:
 		if not is_instance_valid(f):
 			return
@@ -178,6 +188,6 @@ static func _thunder_storm(f: Fighter, center: Vector3) -> void:
 			p = center
 		Fx.lightning_bolt(p, Color(0.75, 0.88, 1.0), 0.36)
 		for o in f.hostiles_in_radius(p, 2.5):
-			o.take_hit(f, 0.9, 18.0, (o.global_position - p).normalized(), 3.5)
+			o.take_hit(f, 0.9 * tm, 18.0, (o.global_position - p).normalized(), 3.5)
 		if i < 4:
 			await tree.create_timer(0.18).timeout
