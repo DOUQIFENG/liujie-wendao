@@ -239,17 +239,18 @@ func _build_region_buttons() -> void:
 	var lock_btn := _pill_btn("锁定", 66.0, 42.0, UiKit.GOLD, func(): trigger("lock_on"))
 	_place_br(lock_btn, -354.0, -188.0, 66.0, 42.0)
 
-	# 顶部左侧快捷栏（置于修士玉牌下方，不重叠）：运功 / 御飞 / 藏经 / 丹药 / 云海 / 菜单
+	# 顶部左侧快捷栏（置于修士玉牌下方，不重叠）：运功 / 御飞 / 舆图 / 洞府 / 藏经 / 云海 / 菜单
 	var bar := HBoxContainer.new()
 	bar.position = Vector2(18, 174)
-	bar.add_theme_constant_override("separation", 6)
+	bar.add_theme_constant_override("separation", 5)
 	_root.add_child(bar)
-	bar.add_child(_pill_btn("运功", 58.0, 36.0, UiKit.JADE_GLOW, func(): trigger("meditate")))
-	bar.add_child(_pill_btn("御飞", 58.0, 36.0, Color(0.46, 0.88, 1.0), func(): trigger("fly")))
-	bar.add_child(_pill_btn("藏经", 58.0, 36.0, UiKit.GOLD, func(): trigger("panel")))
-	bar.add_child(_pill_btn("丹药", 58.0, 36.0, Color(0.48, 0.92, 0.64), func(): trigger("potion")))
-	bar.add_child(_pill_btn("云海", 58.0, 36.0, Color(0.84, 0.70, 1.0), func(): trigger("ascend")))
-	bar.add_child(_pill_btn("菜单", 58.0, 36.0, UiKit.GOLD_DIM, func(): trigger("menu")))
+	bar.add_child(_pill_btn("运功", 54.0, 34.0, UiKit.JADE_GLOW, func(): trigger("meditate")))
+	bar.add_child(_pill_btn("御飞", 54.0, 34.0, Color(0.46, 0.88, 1.0), func(): trigger("fly")))
+	bar.add_child(_pill_btn("舆图", 54.0, 34.0, Color(0.98, 0.84, 0.44), func(): trigger("world_map")))
+	bar.add_child(_pill_btn("洞府", 54.0, 34.0, Color(0.55, 0.96, 0.72), func(): trigger("cave")))
+	bar.add_child(_pill_btn("藏经", 54.0, 34.0, UiKit.GOLD, func(): trigger("panel")))
+	bar.add_child(_pill_btn("云海", 54.0, 34.0, Color(0.84, 0.70, 1.0), func(): trigger("ascend")))
+	bar.add_child(_pill_btn("菜单", 54.0, 34.0, UiKit.GOLD_DIM, func(): trigger("menu")))
 
 	# 中下交互/摄魂浮钮
 	_interact_btn = _pill_btn("交互", 250.0, 46.0, UiKit.GOLD_BRIGHT, func(): trigger("interact"))

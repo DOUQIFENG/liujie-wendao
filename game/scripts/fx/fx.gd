@@ -201,17 +201,109 @@ static func lightning_bolt(pos: Vector3, color := Color(0.75, 0.88, 1.0), radius
 	var cyl := CylinderMesh.new()
 	cyl.top_radius = radius * 0.65
 	cyl.bottom_radius = radius
-	cyl.height = 38.0
+	cyl.height = 46.0
 	cyl.radial_segments = 8
 	mi.mesh = cyl
 	mi.material_override = glow_mat(color)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_root().add_child(mi)
-	mi.global_position = pos + Vector3(0, 19.0, 0)
-	burst(pos + Vector3(0, 0.4, 0), color, 1.8, 0.35)
-	ring(pos, color, 3.6, 0.45)
+	mi.global_position = pos + Vector3(0, 23.0, 0)
+	# 外层紫电光晕柱
+	var outer := MeshInstance3D.new()
+	var cyl2 := CylinderMesh.new()
+	cyl2.top_radius = radius * 1.45
+	cyl2.bottom_radius = radius * 2.0
+	cyl2.height = 46.0
+	cyl2.radial_segments = 8
+	outer.mesh = cyl2
+	outer.material_override = glow_mat(Color(color.r, color.g, color.b, 0.32))
+	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.add_child(outer)
+	burst(pos + Vector3(0, 0.5, 0), color, 2.2, 0.4)
+	ring(pos, color, 4.2, 0.5)
 	var tw := mi.create_tween()
 	tw.set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3(0.05, 1.0, 0.05), 0.32).set_ease(Tween.EASE_IN)
-	tw.tween_property(mi, "transparency", 1.0, 0.32)
+	tw.tween_property(mi, "scale", Vector3(0.05, 1.0, 0.05), 0.36).set_ease(Tween.EASE_IN)
+	tw.tween_property(mi, "transparency", 1.0, 0.36)
 	tw.chain().tween_callback(mi.queue_free)
+
+
+## 弹反十字金芒火花
+static func parry_spark(pos: Vector3) -> void:
+	burst(pos, Color(1.0, 0.90, 0.45), 1.4, 0.28)
+	ring(pos, Color(1.0, 0.86, 0.40), 2.8, 0.32)
+	for ang in [0.0, PI * 0.5, PI * 0.25, -PI * 0.25]:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(2.4, 0.09, 0.09)
+		mi.mesh = bm
+		mi.material_override = glow_mat(Color(1.0, 0.96, 0.65))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_root().add_child(mi)
+		mi.global_position = pos
+		mi.rotation = Vector3(randf_range(-0.3, 0.3), randf() * PI, ang)
+		mi.scale = Vector3(0.2, 1.0, 1.0)
+		var tw := mi.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(mi, "scale", Vector3(1.3, 0.15, 0.15), 0.24).set_ease(Tween.EASE_OUT)
+		tw.tween_property(mi, "transparency", 1.0, 0.24)
+		tw.chain().tween_callback(mi.queue_free)
+
+
+## 地面预警红圈 / 天劫落雷圈（收缩聚能并在持续结束后消失）
+static func warning_circle(pos: Vector3, radius := 3.0, duration := 1.1, color := Color(1.0, 0.28, 0.22, 0.88)) -> void:
+	var holder := Node3D.new()
+	_root().add_child(holder)
+	holder.global_position = pos + Vector3(0, 0.16, 0)
+	var outer := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = maxf(0.1, radius - 0.22)
+	t.outer_radius = radius
+	t.rings = 32
+	t.ring_segments = 6
+	outer.mesh = t
+	outer.material_override = glow_mat(color)
+	outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(outer)
+	var inner := MeshInstance3D.new()
+	var disc := CylinderMesh.new()
+	disc.top_radius = radius
+	disc.bottom_radius = radius
+	disc.height = 0.04
+	disc.radial_segments = 24
+	inner.mesh = disc
+	inner.material_override = glow_mat(Color(color.r, color.g, color.b, 0.24))
+	inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	inner.scale = Vector3(0.08, 1.0, 0.08)
+	holder.add_child(inner)
+	var tw := holder.create_tween()
+	tw.tween_property(inner, "scale", Vector3(1.0, 1.0, 1.0), duration).set_ease(Tween.EASE_IN)
+	tw.tween_callback(holder.queue_free)
+
+
+## 轻量化打击顿帧（Hitstop）：无头/非实机自动跳过，实机带来扎实打击感
+static var _hitstop_active := false
+static func hitstop(duration := 0.055, scale := 0.12) -> void:
+	if DisplayServer.get_name() == "headless" or _hitstop_active:
+		return
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.paused:
+		return
+	_hitstop_active = true
+	Engine.time_scale = scale
+	var t := tree.create_timer(duration, true, false, true)
+	t.timeout.connect(func():
+		Engine.time_scale = 1.0
+		_hitstop_active = false
+	)
+
+
+## 镜头震动统一入口（自动寻找当前场景里的 CameraRig）
+static func camera_shake(strength := 0.25, duration := 0.22) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null:
+		return
+	var cam := tree.get_first_node_in_group("camera_rig")
+	if cam and cam.has_method("shake"):
+		cam.shake(strength, duration)
+

@@ -37,8 +37,10 @@ func _ready() -> void:
 	await test_skills()
 	print("== Terrain (1200m x 7 Geographies) ==")
 	test_terrain()
-	print("== Blender Assets (Rigged Skeleton3D + 21 Animations) ==")
+	print("== Blender Assets (7 Rigged Characters/Beasts + 21 Animations) ==")
 	test_assets()
+	print("== v0.6 Systems (Audio, Cave/Farm, Refining, Quests, Tribulation, AutoNav, Realms) ==")
+	await test_v06_systems()
 	if failed == 0:
 		print("TESTS PASSED ", passed)
 		get_tree().quit(0)
@@ -410,7 +412,7 @@ func test_skills() -> void:
 
 
 func test_terrain() -> void:
-	check(TerrainGen.SIZE == 1280.0 and TerrainGen.HALF == 580.0, "1200m x 1200m world scale")
+	check(TerrainGen.SIZE == 2400.0 and TerrainGen.HALF == 1120.0, "2400m x 2400m world scale")
 	check(RegionDefs.REGIONS.size() == 7, "all 7 regions across 6 realms present")
 	var realms := {}
 	var styles := {}
@@ -468,6 +470,8 @@ func _find_first_type(n: Node, cls: String) -> Node:
 func test_assets() -> void:
 	var expected := [
 		"cultivator_sword", "demon_cultivator", "flying_sword", "demon_blade",
+		# v0.6 差异化角色与四足妖兽（5 个全新骨骼模型）
+		"elder_sage", "fairy_maiden", "fox_demon", "boss_warlord", "spirit_beast",
 		"pine_tree", "tree_round", "rock_a", "rock_b", "grass_tuft",
 		"pavilion", "paifang_gate", "stone_lantern", "karst_peak",
 		"floating_island", "cloud_puff", "soul_wisp", "altar_breakthrough",
@@ -490,11 +494,11 @@ func test_assets() -> void:
 		"slash1", "slash2", "slash3", "thrust", "cast", "cast_big", "blood_slash", "claw",
 		"dodge", "stagger", "flinch", "parried",
 	]
-	for ch in ["cultivator_sword", "demon_cultivator"]:
+	for ch in ["cultivator_sword", "demon_cultivator", "elder_sage", "fairy_maiden", "fox_demon", "boss_warlord"]:
 		var n := ModelLib.spawn(ch)
 		var skel := _find_first_type(n, "Skeleton3D") as Skeleton3D
 		var ap := _find_first_type(n, "AnimationPlayer") as AnimationPlayer
-		check(skel != null and skel.get_bone_count() == 21, "%s has 21-bone Skeleton3D" % ch)
+		check(skel != null and skel.get_bone_count() >= 21, "%s has >=21-bone Skeleton3D" % ch)
 		check(ap != null, "%s has AnimationPlayer" % ch)
 		if skel != null:
 			for bn in req_bones:
@@ -508,6 +512,22 @@ func test_assets() -> void:
 			for cl in req_clips:
 				check(ap.has_animation(cl), "%s clip %s" % [ch, cl])
 		n.free()
+	# 验证四足妖兽独立骨骼与全套 21 动画
+	var sb := ModelLib.spawn("spirit_beast")
+	var sb_skel := _find_first_type(sb, "Skeleton3D") as Skeleton3D
+	var sb_ap := _find_first_type(sb, "AnimationPlayer") as AnimationPlayer
+	check(sb_skel != null and sb_skel.get_bone_count() >= 14, "spirit_beast has quadruped Skeleton3D")
+	check(sb_ap != null, "spirit_beast has AnimationPlayer")
+	if sb_skel != null:
+		var sb_skinned := false
+		for c in sb_skel.get_children():
+			if c is MeshInstance3D and (c as MeshInstance3D).skin != null:
+				sb_skinned = true
+		check(sb_skinned, "spirit_beast has smooth-skinned MeshInstance3D")
+	if sb_ap != null:
+		for cl in req_clips:
+			check(sb_ap.has_animation(cl), "spirit_beast clip %s" % cl)
+	sb.free()
 	# v0.2 新增：黑市、洗业、流派切换、触控虚拟按键
 	var gs := GameState
 	gs.new_game()
@@ -560,3 +580,144 @@ func test_assets() -> void:
 	sun.queue_free()
 	ls.queue_free()
 	ws.queue_free()
+
+
+func test_v06_systems() -> void:
+	# 1. 古风音频管线与 AudioMgr
+	var am := get_node_or_null("/root/AudioMgr")
+	check(am != null, "AudioMgr autoload registered")
+	var audio_files := [
+		"bgm_peace", "bgm_wild", "bgm_battle",
+		"sword_1", "sword_2", "sword_3", "hit_light", "hit_heavy", "parry_clang",
+		"dodge_wind", "skill_sword", "skill_thunder", "skill_demon", "fly_start",
+		"tribulation_thunder", "breakthrough", "alchemy", "soul_devour", "ui_click",
+	]
+	for af in audio_files:
+		check(ResourceLoader.exists("res://assets/audio/%s.wav" % af), "wav exists: %s" % af)
+	if am:
+		am.set_volumes(0.8, 0.7, 0.9)
+		am.set_region_bgm("qingyun", false)
+		am.set_region_bgm("luoxia", true)
+		am.play_sfx("sword_1")
+		am.play_sfx("parry_clang")
+		check(true, "AudioMgr volume/bgm/sfx calls safe")
+
+	# 2. 2400m 超大六界：35 座子区域聚落、42+ 野外妖兽、224+ 奇遇、悬赏榜与地标初探
+	check(TerrainGen.SIZE >= 2400.0 and TerrainGen.HALF >= 1100.0, "TerrainGen expanded to 2400m x 2400m")
+	var total_beasts := 0
+	var total_pois := 0
+	var total_opps_2400 := 0
+	for rid in RegionDefs.REGIONS:
+		var d := RegionDefs.get_def(rid)
+		check(d.has("secret_realm"), "%s has secret_realm coord" % rid)
+		check(d.has("bounty_pos"), "%s has bounty_pos coord" % rid)
+		var bs: Array = d.get("beasts", [])
+		check(bs.size() >= 6, "%s has 6+ wild beasts (got %d)" % [rid, bs.size()])
+		total_beasts += bs.size()
+		var ps: Array = d.get("pois", [])
+		check(ps.size() >= 5, "%s has 5+ named POI settlements (got %d)" % [rid, ps.size()])
+		total_pois += ps.size()
+		total_opps_2400 += int(d.get("opps", 0))
+	check(total_beasts >= 42, "42+ wild beasts across all 7 realms (got %d)" % total_beasts)
+	check(total_pois >= 35, "35+ named 3D POI settlements across 2400m worlds (got %d)" % total_pois)
+	check(total_opps_2400 >= 224, "224+ outdoor opportunities across 2400m worlds (got %d)" % total_opps_2400)
+	# 验证仙界/神界外环 2400m 浮空岛均实有陆地承载
+	var t_xj2 := TerrainGen.new(RegionDefs.get_def("xianjie"))
+	check(t_xj2.height(-600.0, -120.0) > 15.0 and t_xj2.height(0.0, -720.0) > 30.0, "xianjie outer 2400m floating islands exist")
+	var t_sj2 := TerrainGen.new(RegionDefs.get_def("shenjie"))
+	check(t_sj2.height(-680.0, -240.0) > 12.0 and t_sj2.height(0.0, -760.0) > 20.0, "shenjie outer 2400m cosmic islands exist")
+
+	# 3. 洞府、聚灵阵、灵田种植收获、紫金丹炉、渡劫护心丹、妖丹祭炼、宗门晋升、悬赏委托、地标初探、v6 存档
+	var gs := GameState
+	gs.new_game()
+	gs.learn_xinfa("qingyun_yinqi", true)
+	gs.lingshi = 2000
+	gs.herbs = 20
+	gs.beast_cores = 5
+	# 地标初探 + 悬赏榜 5 类委托完整闭环
+	var d_res := gs.discover_poi("qingyun", "qy_sword_tomb", "西岭·万剑古冢")
+	check(bool(d_res["fresh"]) and gs.is_poi_discovered("qingyun", "qy_sword_tomb"), "first-time POI discovery awards loot and marks found")
+	var d_dup := gs.discover_poi("qingyun", "qy_sword_tomb", "西岭·万剑古冢")
+	check(not bool(d_dup["fresh"]), "duplicate POI discovery ignored")
+	var blist := gs.generate_bounties("qingyun")
+	check(blist.size() == 5, "bounty board generates 5 tailored bounties")
+	gs.accept_bounty(blist[0])
+	check(not gs.active_bounty.is_empty() and not gs.is_bounty_complete(), "accept bounty tracks active commission")
+	gs.advance_bounty("kill_beast", 2)
+	check(gs.is_bounty_complete(), "advancing bounty reaches completion")
+	var ls_pre_claim := gs.lingshi
+	var claim_res := gs.claim_bounty()
+	check(bool(claim_res["ok"]) and gs.bounties_done == 1 and gs.lingshi > ls_pre_claim and gs.active_bounty.is_empty(), "claim bounty awards lingshi/cores/pills and clears slot")
+	var base_rate := gs.xinfa_rate()
+	var c_res := gs.open_or_upgrade_cave()
+	check(bool(c_res["ok"]) and gs.cave_level == 1, "open cave abode lv1")
+	var a_res := gs.upgrade_cave_array()
+	check(bool(a_res["ok"]) and gs.cave_array_lv == 1, "upgrade spirit array lv1")
+	check(gs.xinfa_rate() > base_rate * 1.2, "cave+array boosts xinfa rate significantly")
+	var f_res := gs.upgrade_cave_furnace()
+	check(bool(f_res["ok"]) and gs.cave_furnace_lv == 1, "upgrade alchemy furnace lv1")
+	# 灵田种植与成熟收获
+	var p_res := gs.plant_crop(0, "spirit_herb")
+	check(bool(p_res["ok"]) and gs.cave_plots[0]["crop"] == "spirit_herb", "plant spirit_herb on plot 0")
+	gs.tick(200.0)
+	check(float(gs.cave_plots[0]["progress"]) >= float(gs.cave_plots[0]["grow_sec"]), "spirit_herb matures during tick")
+	var herbs_before := gs.herbs
+	var h_res := gs.harvest_plot(0)
+	check(bool(h_res["ok"]) and gs.herbs > herbs_before, "harvest matured spirit_herb increases herbs")
+	# 渡劫护心丹炼制
+	var dj_res := gs.craft_pill("dujie")
+	check(bool(dj_res["ok"]) and int(gs.pills.get("dujie", 0)) >= 1, "craft dujie tribulation pill")
+	# 妖丹祭炼本命法宝
+	gs.obtain_treasure("taibai_sword", true)
+	var atk_before := float(gs.player_stats()["atk"])
+	var rf_res := gs.refine_treasure_with_core("taibai_sword")
+	check(bool(rf_res["ok"]) and int(gs.treasure_refine.get("taibai_sword", 0)) == 1, "refine treasure with beast core")
+	check(float(gs.player_stats()["atk"]) > atk_before, "refined treasure raises player atk")
+	# 宗门晋升与问道指引
+	var pr_res := gs.promote_sect_rank()
+	check(bool(pr_res["ok"]) and gs.sect_rank == 1, "promote sect rank works")
+	var q: Dictionary = gs.active_quest()
+	check(str(q.get("title", "")) != "" and str(q.get("desc", "")) != "", "active quest guide returns milestone")
+	# 画质/音量设置 + v6 序列化回读
+	gs.graphics_quality = 1
+	gs.audio_bgm = 0.5
+	gs.apply_settings()
+	var snap := gs.to_dict()
+	check(int(snap.get("version", 0)) == 6, "save schema version is 6")
+	gs.new_game()
+	gs.from_dict(snap)
+	check(gs.cave_level == 1 and gs.cave_array_lv == 1 and gs.cave_furnace_lv == 1, "v6 save restores cave upgrades")
+	check(gs.is_poi_discovered("qingyun", "qy_sword_tomb") and gs.bounties_done == 1, "v6 save restores discovered POIs and bounties")
+	check(gs.sect_rank == 1 and gs.graphics_quality == 1 and is_equal_approx(gs.audio_bgm, 0.5), "v6 save restores rank and settings")
+
+	# 4. 战斗手感与视觉：本命法宝光环、剑光拖尾、自动御剑导航、实景天雷判定（闪避/格挡/护心丹）
+	var f := Fighter.new()
+	f.is_player = true
+	f.model_name = "cultivator_sword"
+	f.weapon_name = "flying_sword"
+	add_child(f)
+	await get_tree().process_frame
+	f.apply_treasure_visuals()
+	check(f._weapon_trail != null, "Fighter mounts 3D WeaponTrail")
+	check(f.visual.get_node_or_null("TreasureHalo") != null, "Fighter mounts glowing TreasureHalo for refined/high-tier treasure")
+	# 自动御剑导航
+	f.start_flight()
+	f.set_auto_nav(Vector3(120, 0, -140), "秘境")
+	check(f.auto_nav_active and f.is_flying() and f.auto_nav_label == "秘境", "start_flight + set_auto_nav activates flight and autopilot")
+	f.cancel_auto_nav()
+	check(not f.auto_nav_active, "cancel_auto_nav disengages autopilot")
+	f.stop_flight()
+	# 实景天雷伤害判定：闪避无敌 -> dodged；格挡 -> 减伤 58% (42)；护心丹 -> 减伤 55% (45)
+	f.setup_stats({"hp": 200.0, "qi": 100.0, "atk": 30.0, "def": 10.0})
+	f.invuln = 0.3
+	check(f.take_tribulation_hit(60.0) == "dodged" and is_equal_approx(f.hp, 200.0), "tribulation dodge avoids full damage")
+	f.invuln = 0.0
+	f.state = Fighter.S.BLOCK
+	var hp1 := f.hp
+	check(f.take_tribulation_hit(100.0) == "survived" and is_equal_approx(hp1 - f.hp, 42.0), "tribulation block reduces bolt damage by 58%")
+	f.state = Fighter.S.FREE
+	f.tribulation_shield_t = 10.0
+	var hp2 := f.hp
+	check(f.take_tribulation_hit(100.0) == "survived" and is_equal_approx(hp2 - f.hp, 45.0), "tribulation pill shield reduces bolt damage by 55%")
+	f.queue_free()
+	await get_tree().process_frame

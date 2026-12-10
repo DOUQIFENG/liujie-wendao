@@ -520,5 +520,250 @@ const ISLANDS := [
 ]
 
 
+## 各界 2400m 超大世界扩展生态：35 座实景 3D 地标子区域(pois)、42 只四足妖兽(beasts)、巡游生灵(roamers)、悬赏榜坐标与上古秘境阵
+const REALM_EXTRAS := {
+	"qingyun": {
+		"bounty_pos": Vector2(-8, 162),
+		"secret_realm": Vector2(-260, -210),
+		"pois": [
+			{"id": "qy_village", "name": "清风山村坊市", "subtitle": "凡尘问道启程处", "pos": Vector2(0, 154), "style": "town_market", "built_in": true},
+			{"id": "qy_sword_tomb", "name": "西岭·万剑古冢", "subtitle": "千柄古剑插地 · 剑意冲霄", "pos": Vector2(-580, -210), "style": "sword_tomb",
+				"npc": {"kind": "drunk_sword", "name": "守冢剑痴·孤影", "realm": 2, "stage": 2},
+				"guard": {"name": "剑冢玄狼", "realm": 1, "stage": 0, "beast": true}},
+			{"id": "qy_herb_valley", "name": "东谷·百草丹墟", "subtitle": "野生灵草花海 · 古丹鼎遗迹", "pos": Vector2(560, -220), "style": "herb_valley",
+				"npc": {"kind": "herb_merchant", "name": "丹墟药婆·苏青", "realm": 1, "stage": 3}},
+			{"id": "qy_south_market", "name": "南荒·散修黑市集", "subtitle": "宗门之外法外坊市 · 淘宝密商", "pos": Vector2(460, 520), "style": "town_market",
+				"npc": {"kind": "canyon_black", "name": "南荒鬼商·白爷", "realm": 2, "stage": 0},
+				"guard": {"name": "黑市恶霸散修", "realm": 1, "stage": 1, "beast": false}},
+			{"id": "qy_north_peak", "name": "北巅·太虚观星台", "subtitle": "云海孤峰 · 上古仙阁遗迹", "pos": Vector2(40, -760), "style": "sect_outpost",
+				"npc": {"kind": "beggar_master", "name": "观星隐士·玄机子", "realm": 4, "stage": 1},
+				"guard": {"name": "北巅白狼王", "realm": 1, "stage": 2, "beast": true}},
+		],
+		"roamers": [
+			{"name": "巡山青云弟子", "kind": "spar", "model": "cultivator_sword", "realm": 0, "stage": 2, "pts": [Vector2(-18, 146), Vector2(-14, 54), Vector2(18, 48), Vector2(16, 144)]},
+			{"name": "游方采药仙子", "kind": "herb_merchant", "model": "fairy_maiden", "realm": 1, "stage": 0, "pts": [Vector2(30, 130), Vector2(220, 20), Vector2(480, -180), Vector2(120, -40)]},
+			{"name": "云游老道", "kind": "storyteller", "model": "elder_sage", "realm": 2, "stage": 0, "pts": [Vector2(-35, 160), Vector2(-280, 60), Vector2(-520, -180), Vector2(-180, -110)]},
+		],
+		"beasts": [
+			{"name": "山麓青毛妖狼", "pos": Vector2(-150, -120), "realm": 0, "stage": 1, "tint": Color(0.75, 0.95, 0.85)},
+			{"name": "云岭赤瞳妖狼", "pos": Vector2(180, -180), "realm": 0, "stage": 2, "tint": Color(0.85, 0.95, 0.80)},
+			{"name": "北峰啸月灵狼", "pos": Vector2(220, -230), "realm": 0, "stage": 3, "tint": Color(0.70, 0.92, 1.0)},
+			{"name": "西岭噬剑玄狼", "pos": Vector2(-460, -160), "realm": 1, "stage": 0, "tint": Color(0.62, 0.90, 1.0)},
+			{"name": "东谷护药青麟", "pos": Vector2(480, -150), "realm": 1, "stage": 0, "tint": Color(0.55, 0.96, 0.72)},
+			{"name": "南荒狂暴野狼", "pos": Vector2(-390, 480), "realm": 0, "stage": 3, "tint": Color(0.95, 0.72, 0.50)},
+		],
+	},
+	"luoxia": {
+		"bounty_pos": Vector2(48, 149),
+		"secret_realm": Vector2(10, -340),
+		"pois": [
+			{"id": "lx_entry", "name": "丹霞峡口营地", "subtitle": "散修集结补给哨", "pos": Vector2(54, 150), "style": "ruins_camp", "built_in": true},
+			{"id": "lx_south_camp", "name": "南峡·铁血商队营", "subtitle": "大峡谷南段商旅驻地", "pos": Vector2(68, 560), "style": "town_market",
+				"npc": {"kind": "peddler", "name": "铁血镖头·雷万钧", "realm": 2, "stage": 0},
+				"guard": {"name": "南峡劫道魔修", "realm": 1, "stage": 0, "beast": false}},
+			{"id": "lx_west_sword", "name": "西壁·断崖残剑台", "subtitle": "百丈红岩绝壁之上的古剑修遗址", "pos": Vector2(-540, -180), "style": "sword_tomb",
+				"npc": {"kind": "drunk_sword", "name": "赤壁狂剑·萧寒", "realm": 3, "stage": 0},
+				"guard": {"name": "赤壁烈焰狼", "realm": 1, "stage": 2, "beast": true}},
+			{"id": "lx_east_mine", "name": "东崖·赤铜灵矿窟", "subtitle": "红岩矿脉与丹霞采矿场", "pos": Vector2(560, -280), "style": "herb_valley",
+				"npc": {"kind": "hunter", "name": "矿窟老匠·石大柱", "realm": 1, "stage": 3},
+				"guard": {"name": "赤矿血煞头目", "realm": 1, "stage": 3, "beast": false}},
+			{"id": "lx_deep_altar", "name": "北渊·千丈血煞大营", "subtitle": "魔道血煞殿深入峡谷的秘坛", "pos": Vector2(-42, -700), "style": "ruins_camp",
+				"guard": {"name": "血煞副殿主", "realm": 2, "stage": 2, "beast": false, "boss": true}},
+		],
+		"roamers": [
+			{"name": "巡谷青云剑修", "kind": "spar", "model": "cultivator_sword", "realm": 1, "stage": 1, "pts": [Vector2(48, 128), Vector2(20, 44), Vector2(-24, -46), Vector2(36, 90)]},
+			{"name": "峡谷寻宝女侠", "kind": "hunter", "model": "fairy_maiden", "realm": 1, "stage": 2, "pts": [Vector2(62, 160), Vector2(72, 480), Vector2(50, 260)]},
+			{"name": "赤壁游方黑商", "kind": "canyon_black", "model": "elder_sage", "realm": 2, "stage": 0, "pts": [Vector2(-48, -140), Vector2(8, -320), Vector2(-36, -620)]},
+		],
+		"beasts": [
+			{"name": "丹霞火麟兽", "pos": Vector2(14, 18), "realm": 0, "stage": 3, "tint": Color(1.0, 0.62, 0.42)},
+			{"name": "赤壁血牙狼", "pos": Vector2(-38, -90), "realm": 1, "stage": 1, "tint": Color(0.95, 0.45, 0.45)},
+			{"name": "峡谷嗜血妖兽", "pos": Vector2(-16, -245), "realm": 1, "stage": 2, "tint": Color(1.0, 0.50, 0.35)},
+			{"name": "南峡赤鬃兽", "pos": Vector2(40, 420), "realm": 1, "stage": 0, "tint": Color(1.0, 0.58, 0.34)},
+			{"name": "东崖炎牙狼", "pos": Vector2(480, -210), "realm": 1, "stage": 3, "tint": Color(1.0, 0.44, 0.30)},
+			{"name": "北渊魔血麟", "pos": Vector2(-60, -640), "realm": 2, "stage": 1, "tint": Color(0.96, 0.30, 0.42)},
+		],
+	},
+	"yaojie": {
+		"bounty_pos": Vector2(-14, 144),
+		"secret_realm": Vector2(-280, -220),
+		"pois": [
+			{"id": "yj_fox_village", "name": "青丘狐族花市", "subtitle": "九尾灵狐迎客灵林", "pos": Vector2(0, 144), "style": "town_market", "built_in": true},
+			{"id": "yj_mushroom_vale", "name": "西林·荧光百菌谷", "subtitle": "巨伞荧光灵菇与仙草药圃", "pos": Vector2(-580, 180), "style": "herb_valley",
+				"npc": {"kind": "herb_merchant", "name": "菌谷灵狐·翠儿", "realm": 2, "stage": 1},
+				"guard": {"name": "菌谷毒鳞兽", "realm": 2, "stage": 0, "beast": true}},
+			{"id": "yj_tiger_arena", "name": "东岳·白虎战坛", "subtitle": "妖族百战试炼古石坛", "pos": Vector2(580, -140), "style": "ruins_camp",
+				"npc": {"kind": "rebel_yaoxiu", "name": "白虎战狂·啸风", "realm": 3, "stage": 1},
+				"guard": {"name": "白虎大妖将", "realm": 2, "stage": 3, "beast": false, "boss": true}},
+			{"id": "yj_sword_grove", "name": "南隅·青狐藏剑林", "subtitle": "人妖古战遗留剑冢林海", "pos": Vector2(360, 560), "style": "sword_tomb",
+				"npc": {"kind": "fox_immortal", "name": "青狐剑姬·白灵", "realm": 3, "stage": 2}},
+			{"id": "yj_beast_court", "name": "北荒·万妖王庭", "subtitle": "参天妖木环拱的远古妖殿", "pos": Vector2(-80, -720), "style": "sect_outpost",
+				"npc": {"kind": "tree_spirit", "name": "千年古藤长老", "realm": 4, "stage": 2},
+				"guard": {"name": "王庭护殿妖麟", "realm": 3, "stage": 0, "beast": true}},
+		],
+		"roamers": [
+			{"name": "青丘采药狐女", "kind": "fox_immortal", "model": "fox_demon", "realm": 2, "stage": 0, "pts": [Vector2(-10, 124), Vector2(-180, 60), Vector2(-460, 140)]},
+			{"name": "妖林巡游仙子", "kind": "herb_merchant", "model": "fairy_maiden", "realm": 2, "stage": 2, "pts": [Vector2(20, 110), Vector2(260, 260), Vector2(340, 500)]},
+			{"name": "百兽游侠老者", "kind": "storyteller", "model": "elder_sage", "realm": 3, "stage": 0, "pts": [Vector2(0, -40), Vector2(340, -100), Vector2(500, -140)]},
+		],
+		"beasts": [
+			{"name": "青丘玄狼", "pos": Vector2(-42, 92), "realm": 1, "stage": 1, "tint": Color(0.55, 1.0, 0.72)},
+			{"name": "荧光林妖豺", "pos": Vector2(46, 84), "realm": 1, "stage": 2, "tint": Color(0.45, 0.96, 0.84)},
+			{"name": "古树噬灵兽", "pos": Vector2(115, -24), "realm": 2, "stage": 0, "tint": Color(0.68, 1.0, 0.56)},
+			{"name": "苍林妖狼王", "pos": Vector2(255, -230), "realm": 2, "stage": 2, "tint": Color(0.42, 0.95, 0.90)},
+			{"name": "西林巨角灵麟", "pos": Vector2(-510, 140), "realm": 2, "stage": 1, "tint": Color(0.46, 1.0, 0.78)},
+			{"name": "北荒千年玄狼", "pos": Vector2(-120, -640), "realm": 3, "stage": 0, "tint": Color(0.75, 1.0, 0.52)},
+		],
+	},
+	"mingjie": {
+		"bounty_pos": Vector2(-114, 16),
+		"secret_realm": Vector2(280, -290),
+		"pois": [
+			{"id": "mj_dock", "name": "西岸·忘川鬼市渡口", "subtitle": "孟婆茶棚与幽冥灯火市集", "pos": Vector2(-124, 24), "style": "town_market", "built_in": true},
+			{"id": "mj_west_town", "name": "西冥·百鬼夜行坊", "subtitle": "忘川西岸深处的诡秘鬼市", "pos": Vector2(-560, 220), "style": "town_market",
+				"npc": {"kind": "canyon_black", "name": "鬼市当铺掌柜·陆判", "realm": 3, "stage": 1},
+				"guard": {"name": "夜行噬魂兽", "realm": 2, "stage": 1, "beast": true}},
+			{"id": "mj_east_hall", "name": "东崖·森罗判官殿", "subtitle": "彼岸花海尽头的审判大殿", "pos": Vector2(560, -140), "style": "sect_outpost",
+				"npc": {"kind": "ferryman", "name": "森罗录簿官", "realm": 4, "stage": 0},
+				"guard": {"name": "森罗镇殿鬼将", "realm": 3, "stage": 1, "beast": false, "boss": true}},
+			{"id": "mj_north_bone", "name": "北冥·白骨剑冢原", "subtitle": "陨落古修残魂与断剑荒原", "pos": Vector2(260, -720), "style": "sword_tomb",
+				"npc": {"kind": "drunk_sword", "name": "黄泉剑魂·燕赤", "realm": 3, "stage": 3}},
+			{"id": "mj_south_ferry", "name": "南渡·阴魂摆渡湾", "subtitle": "忘川南岸引魂花圃与孤灯亭", "pos": Vector2(-420, 620), "style": "herb_valley",
+				"npc": {"kind": "ferryman", "name": "南渡老船公", "realm": 2, "stage": 3}},
+		],
+		"roamers": [
+			{"name": "忘川引魂仙子", "kind": "ferryman", "model": "fairy_maiden", "realm": 2, "stage": 2, "pts": [Vector2(-120, 40), Vector2(-340, 160), Vector2(-510, 210)]},
+			{"name": "巡江阴司老者", "kind": "storyteller", "model": "elder_sage", "realm": 3, "stage": 0, "pts": [Vector2(140, 10), Vector2(360, -80), Vector2(510, -130)]},
+			{"name": "幽冥散修", "kind": "spar", "model": "demon_cultivator", "realm": 2, "stage": 3, "pts": [Vector2(170, -140), Vector2(240, -420), Vector2(260, -650)]},
+		],
+		"beasts": [
+			{"name": "幽冥骨狼", "pos": Vector2(118, -16), "realm": 1, "stage": 3, "tint": Color(0.58, 0.85, 1.0)},
+			{"name": "忘川噬魂兽", "pos": Vector2(150, -96), "realm": 2, "stage": 1, "tint": Color(0.50, 0.74, 1.0)},
+			{"name": "冥渊玄豹", "pos": Vector2(240, -245), "realm": 2, "stage": 3, "tint": Color(0.70, 0.65, 1.0)},
+			{"name": "西冥幽灵狼", "pos": Vector2(-480, 180), "realm": 2, "stage": 0, "tint": Color(0.45, 0.90, 1.0)},
+			{"name": "森罗骨麟兽", "pos": Vector2(490, -120), "realm": 3, "stage": 0, "tint": Color(0.68, 0.62, 1.0)},
+			{"name": "北冥镇魂兽", "pos": Vector2(220, -640), "realm": 3, "stage": 1, "tint": Color(0.54, 0.76, 1.0)},
+		],
+	},
+	"mojie": {
+		"bounty_pos": Vector2(-14, 152),
+		"secret_realm": Vector2(210, -280),
+		"pois": [
+			{"id": "mo_gate", "name": "九幽魔城血市", "subtitle": "黑曜城墙脚下的魔道交易区", "pos": Vector2(0, 154), "style": "town_market", "built_in": true},
+			{"id": "mo_east_forge", "name": "东渊·赤焰炼器熔谷", "subtitle": "地火锻兵台与魔铁灵矿", "pos": Vector2(580, -160), "style": "herb_valley",
+				"npc": {"kind": "canyon_black", "name": "血焰炼器宗师·炎煞", "realm": 4, "stage": 1},
+				"guard": {"name": "赤焰炎魔兽", "realm": 3, "stage": 1, "beast": true}},
+			{"id": "mo_west_arena", "name": "西岭·白骨斗兽场", "subtitle": "魔域弱肉强食的血战角斗坪", "pos": Vector2(-580, -180), "style": "ruins_camp",
+				"npc": {"kind": "spar", "name": "血狱战将·屠灭", "realm": 4, "stage": 0},
+				"guard": {"name": "斗兽场魔麟王", "realm": 3, "stage": 3, "beast": true}},
+			{"id": "mo_south_swords", "name": "南荒·屠仙魔剑陵", "subtitle": "折戟正道仙剑铸成的魔冢", "pos": Vector2(-420, 560), "style": "sword_tomb",
+				"npc": {"kind": "drunk_sword", "name": "堕剑魔君·冷无情", "realm": 4, "stage": 2}},
+			{"id": "mo_north_throne", "name": "北极·九幽魔帝旧殿", "subtitle": "群火山巅的黑曜帝王残宫", "pos": Vector2(0, -760), "style": "sect_outpost",
+				"guard": {"name": "九幽魔帝残影", "realm": 4, "stage": 3, "beast": false, "boss": true}},
+		],
+		"roamers": [
+			{"name": "巡城血卫", "kind": "spar", "model": "demon_cultivator", "realm": 3, "stage": 0, "pts": [Vector2(-40, 130), Vector2(40, 20), Vector2(0, -150)]},
+			{"name": "魔域妖姬游商", "kind": "canyon_black", "model": "fox_demon", "realm": 3, "stage": 2, "pts": [Vector2(30, 140), Vector2(320, 10), Vector2(520, -150)]},
+			{"name": "血海散魔老祖", "kind": "storyteller", "model": "elder_sage", "realm": 4, "stage": 1, "pts": [Vector2(-30, 130), Vector2(-340, -60), Vector2(-520, -170)]},
+		],
+		"beasts": [
+			{"name": "九幽炎魔狼", "pos": Vector2(-42, 90), "realm": 2, "stage": 0, "tint": Color(1.0, 0.42, 0.32)},
+			{"name": "熔岩血麟兽", "pos": Vector2(44, -18), "realm": 2, "stage": 2, "tint": Color(1.0, 0.32, 0.42)},
+			{"name": "黑曜焚天兽", "pos": Vector2(150, -230), "realm": 3, "stage": 1, "tint": Color(0.95, 0.38, 0.80)},
+			{"name": "东渊赤熔狼", "pos": Vector2(490, -130), "realm": 3, "stage": 0, "tint": Color(1.0, 0.36, 0.18)},
+			{"name": "西岭噬血魔豹", "pos": Vector2(-490, -140), "realm": 3, "stage": 2, "tint": Color(0.92, 0.25, 0.48)},
+			{"name": "北极深渊魔麟", "pos": Vector2(45, -670), "realm": 4, "stage": 0, "tint": Color(0.88, 0.22, 0.86)},
+		],
+	},
+	"xianjie": {
+		"bounty_pos": Vector2(-15, 184),
+		"secret_realm": Vector2(260, -180),
+		"extra_islands": [
+			{"pos": Vector2(-600, -120), "r": 78.0, "h": 34.0, "edge": 28.0},
+			{"pos": Vector2(600, -120), "r": 78.0, "h": 36.0, "edge": 28.0},
+			{"pos": Vector2(0, -720), "r": 92.0, "h": 54.0, "edge": 32.0},
+			{"pos": Vector2(480, 480), "r": 74.0, "h": 26.0, "edge": 26.0},
+		],
+		"pois": [
+			{"id": "xj_gate", "name": "南天玉阶接仙台", "subtitle": "飞升初临之白玉仙坊", "pos": Vector2(0, 178), "style": "sky_pavilion", "built_in": true},
+			{"id": "xj_west_garden", "name": "西极·瑶池蟠桃仙岛", "subtitle": "浮空云海灵果仙草园", "pos": Vector2(-600, -120), "style": "herb_valley",
+				"npc": {"kind": "yaochi_fairy", "name": "蟠桃仙子·青鸾", "realm": 5, "stage": 2},
+				"guard": {"name": "瑶池护园玉麟", "realm": 4, "stage": 2, "beast": true}},
+			{"id": "xj_east_forge", "name": "东霄·紫金炼宝云岛", "subtitle": "九霄仙兵锻造与剑台浮岛", "pos": Vector2(600, -120), "style": "sword_tomb",
+				"npc": {"kind": "exiled_immortal", "name": "东霄铸剑仙君", "realm": 5, "stage": 3}},
+			{"id": "xj_south_market", "name": "南霄·云海仙市浮岛", "subtitle": "散仙云集交易仙宝的云端坊市", "pos": Vector2(480, 480), "style": "town_market",
+				"npc": {"kind": "immortal_treasurer", "name": "云市大掌柜·玉衡", "realm": 5, "stage": 1}},
+			{"id": "xj_purple_palace", "name": "北极·紫霄凌霄宝殿", "subtitle": "九重天巅仙帝行宫浮岛", "pos": Vector2(0, -720), "style": "sky_pavilion",
+				"guard": {"name": "紫霄护殿神将", "realm": 5, "stage": 3, "beast": false, "boss": true}},
+		],
+		"roamers": [
+			{"name": "巡云仙子", "kind": "yaochi_fairy", "model": "fairy_maiden", "realm": 5, "stage": 0, "pts": [Vector2(-10, 170), Vector2(0, 74), Vector2(0, -30)]},
+			{"name": "白眉散仙", "kind": "exiled_immortal", "model": "elder_sage", "realm": 5, "stage": 1, "pts": [Vector2(-580, -110), Vector2(-620, -135), Vector2(-590, -145)]},
+			{"name": "东霄剑修", "kind": "spar", "model": "cultivator_sword", "realm": 5, "stage": 1, "pts": [Vector2(580, -110), Vector2(620, -135), Vector2(595, -90)]},
+		],
+		"beasts": [
+			{"name": "云海灵麟", "pos": Vector2(-145, 48), "realm": 4, "stage": 0, "tint": Color(1.0, 0.94, 0.68)},
+			{"name": "玉岛玄兽", "pos": Vector2(148, 46), "realm": 4, "stage": 1, "tint": Color(0.75, 0.96, 1.0)},
+			{"name": "九霄守护灵兽", "pos": Vector2(248, -172), "realm": 4, "stage": 2, "tint": Color(1.0, 0.86, 0.55)},
+			{"name": "西极白玉灵麟", "pos": Vector2(-575, -95), "realm": 4, "stage": 3, "tint": Color(0.85, 0.98, 1.0)},
+			{"name": "东霄紫电瑞兽", "pos": Vector2(575, -95), "realm": 5, "stage": 0, "tint": Color(1.0, 0.88, 0.45)},
+			{"name": "紫霄天麟王", "pos": Vector2(28, -690), "realm": 5, "stage": 2, "tint": Color(1.0, 0.92, 0.62)},
+		],
+	},
+	"shenjie": {
+		"bounty_pos": Vector2(-14, 140),
+		"secret_realm": Vector2(210, -190),
+		"extra_islands": [
+			{"pos": Vector2(-680, -240), "r": 84.0, "h": 28.0, "edge": 28.0},
+			{"pos": Vector2(680, -240), "r": 84.0, "h": 30.0, "edge": 28.0},
+			{"pos": Vector2(0, -760), "r": 96.0, "h": 42.0, "edge": 32.0},
+			{"pos": Vector2(-560, 520), "r": 76.0, "h": 20.0, "edge": 26.0},
+		],
+		"pois": [
+			{"id": "sj_landing", "name": "星穹登陆残台", "subtitle": "太初神墟中央大陆入口", "pos": Vector2(0, 140), "style": "cosmic_shrine", "built_in": true},
+			{"id": "sj_west_sword", "name": "西渊·太初剑灵残殿", "subtitle": "悬浮星海中的上古神剑冢岛", "pos": Vector2(-680, -240), "style": "sword_tomb",
+				"npc": {"kind": "sword_spirit", "name": "太初剑主残魂", "realm": 7, "stage": 1},
+				"guard": {"name": "星渊断剑神兽", "realm": 6, "stage": 2, "beast": true}},
+			{"id": "sj_east_steles", "name": "东域·时光断碑神岛", "subtitle": "镌刻鸿蒙法则的星辰碑林", "pos": Vector2(680, -240), "style": "cosmic_shrine",
+				"npc": {"kind": "time_traveler", "name": "时光守碑神使", "realm": 7, "stage": 0},
+				"guard": {"name": "时光守卫神将", "realm": 6, "stage": 3, "beast": false, "boss": true}},
+			{"id": "sj_south_mine", "name": "南渊·陨星神矿浮陆", "subtitle": "星核晶脉与神药古圃浮岛", "pos": Vector2(-560, 520), "style": "herb_valley",
+				"npc": {"kind": "star_keeper", "name": "星矿古灵", "realm": 6, "stage": 3}},
+			{"id": "sj_north_throne", "name": "北极·鸿蒙太初神坛", "subtitle": "六界大道本源终极神殿", "pos": Vector2(0, -760), "style": "cosmic_shrine",
+				"guard": {"name": "鸿蒙始祖化身", "realm": 7, "stage": 2, "beast": false, "boss": true}},
+		],
+		"roamers": [
+			{"name": "星墟旅人", "kind": "time_traveler", "model": "elder_sage", "realm": 6, "stage": 2, "pts": [Vector2(-20, 110), Vector2(0, 10), Vector2(60, -80)]},
+			{"name": "太初星灵仙子", "kind": "star_keeper", "model": "fairy_maiden", "realm": 7, "stage": 0, "pts": [Vector2(-660, -230), Vector2(-700, -255), Vector2(-675, -210)]},
+		],
+		"beasts": [
+			{"name": "星渊太古兽", "pos": Vector2(-108, 30), "realm": 5, "stage": 2, "tint": Color(0.84, 0.68, 1.0)},
+			{"name": "神墟镇殿灵兽", "pos": Vector2(112, 26), "realm": 6, "stage": 0, "tint": Color(1.0, 0.84, 0.55)},
+			{"name": "虚空吞星狼", "pos": Vector2(198, -180), "realm": 6, "stage": 2, "tint": Color(0.74, 0.58, 1.0)},
+			{"name": "西渊紫曜神兽", "pos": Vector2(-655, -215), "realm": 6, "stage": 2, "tint": Color(0.82, 0.62, 1.0)},
+			{"name": "东域星辰麟", "pos": Vector2(655, -215), "realm": 6, "stage": 3, "tint": Color(0.95, 0.78, 1.0)},
+			{"name": "鸿蒙太初巨兽", "pos": Vector2(36, -730), "realm": 7, "stage": 1, "tint": Color(1.0, 0.82, 0.55)},
+		],
+	},
+}
+
+
 static func get_def(id: String) -> Dictionary:
-	return REGIONS.get(id, REGIONS["qingyun"])
+	var base: Dictionary = REGIONS.get(id, REGIONS["qingyun"]).duplicate(false)
+	var extra: Dictionary = REALM_EXTRAS.get(id, {})
+	for k in extra:
+		if k == "extra_islands":
+			var isls: Array = (base.get("islands", []) as Array).duplicate(false)
+			for ei in extra[k]:
+				isls.append(ei)
+			base["islands"] = isls
+		else:
+			base[k] = extra[k]
+	# 2400m 超大世界密度扩容：32 处野外奇遇（七界共 224 处）、丰沛灵草与植被岩石
+	base["opps"] = max(int(base.get("opps", 16)), 32)
+	base["herbs"] = max(int(base.get("herbs", 40)), 72)
+	base["tree_count"] = int(float(base.get("tree_count", 100)) * 2.0)
+	base["rock_count"] = int(float(base.get("rock_count", 60)) * 1.8)
+	base["grass_count"] = int(float(base.get("grass_count", 240)) * 1.7)
+	base["fog_density"] = float(base.get("fog_density", 0.001)) * 0.72
+	return base

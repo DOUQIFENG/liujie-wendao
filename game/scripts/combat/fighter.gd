@@ -82,7 +82,20 @@ var _yaw := 0.0
 var _intent := {}
 var _hand_attach: BoneAttachment3D
 var _flight_trail: MeshInstance3D
+var _weapon_trail: WeaponTrail
+var _treasure_halo: Node3D
 var _fly_vel := Vector3.ZERO
+var auto_nav_active := false
+var auto_nav_target := Vector3.ZERO
+var auto_nav_label := ""
+var tribulation_shield_t := 0.0  # 渡劫护心丹减伤倒计时
+var model_scale := 1.0
+
+
+func _sfx(id: String, jitter := 0.08, vol_db := 0.0) -> void:
+	var am := get_node_or_null("/root/AudioMgr")
+	if am and am.has_method("play_sfx"):
+		am.play_sfx(id, jitter, vol_db)
 
 
 func _ready() -> void:
@@ -91,13 +104,15 @@ func _ready() -> void:
 	collision_mask = 1
 	var col := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.35
-	cap.height = 1.75
+	cap.radius = 0.35 * maxf(1.0, model_scale * 0.9)
+	cap.height = 1.75 * maxf(1.0, model_scale * 0.95)
 	col.shape = cap
-	col.position.y = 0.875
+	col.position.y = cap.height * 0.5
 	add_child(col)
 	visual = Node3D.new()
 	visual.name = "Visual"
+	if absf(model_scale - 1.0) > 0.01:
+		visual.scale = Vector3.ONE * model_scale
 	add_child(visual)
 	model = ModelLib.spawn(model_name)
 	visual.add_child(model)
@@ -107,10 +122,12 @@ func _ready() -> void:
 	add_child(anim)
 	anim.setup(model)
 	attach_weapon_to_hand()
+	if is_player:
+		apply_treasure_visuals()
 	if show_tag and not is_player:
 		tag = Label3D.new()
 		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		tag.position.y = 2.25
+		tag.position.y = 2.25 * maxf(1.0, model_scale)
 		tag.font_size = 40
 		tag.pixel_size = 0.004
 		tag.outline_size = 10
@@ -133,6 +150,13 @@ func attach_weapon_to_hand() -> void:
 		weapon = ModelLib.spawn(weapon_name)
 	if weapon.get_parent():
 		weapon.get_parent().remove_child(weapon)
+	# 挂接动态剑光拖尾 Ribbon Trail
+	if _weapon_trail == null or not is_instance_valid(_weapon_trail):
+		_weapon_trail = WeaponTrail.new()
+		_weapon_trail.set_trail_color(SkillBook.color_for(skill_set))
+		weapon.add_child(_weapon_trail)
+	else:
+		_weapon_trail.set_trail_color(SkillBook.color_for(skill_set))
 	# 优先通过 Skeleton3D 的 BoneAttachment3D 实时绑定到 HandR 骨骼！
 	if anim and anim.skeleton and anim.skeleton.find_bone("HandR") >= 0:
 		if _hand_attach == null or not is_instance_valid(_hand_attach):
@@ -142,6 +166,8 @@ func attach_weapon_to_hand() -> void:
 			anim.skeleton.add_child(_hand_attach)
 		_hand_attach.add_child(weapon)
 		weapon.transform = Transform3D(Basis(Vector3.BACK, PI), Vector3(0.0, 0.075, 0.0))
+		if is_player:
+			apply_treasure_visuals()
 		return
 	var hand := model.find_child("HandR", true, false) as Node3D
 	if hand:
@@ -149,6 +175,66 @@ func attach_weapon_to_hand() -> void:
 		weapon.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
 	else:
 		visual.add_child(weapon)
+	if is_player:
+		apply_treasure_visuals()
+
+
+## 本命法宝外观与灵环变化：随佩戴宝器品阶 (0..6) 与祭炼等级 (+0..+5) 改变武器光华与身后悬浮法环！
+func apply_treasure_visuals() -> void:
+	if _treasure_halo and is_instance_valid(_treasure_halo):
+		_treasure_halo.queue_free()
+		_treasure_halo = null
+	var tid := GameState.equipped_treasure
+	if tid == "" or not CodexData.TREASURES.has(tid):
+		if weapon and is_instance_valid(weapon):
+			Toon.set_instance_param(weapon, "tint_color", Color(1, 1, 1, 1))
+		if _weapon_trail and is_instance_valid(_weapon_trail):
+			_weapon_trail.set_trail_color(SkillBook.color_for(skill_set))
+		return
+	var tr: Dictionary = CodexData.TREASURES[tid]
+	var tier := int(tr.get("tier", 0))
+	var ref_lv := int(GameState.treasure_refine.get(tid, 0))
+	var col := CodexData.tier_color(tier)
+	if weapon and is_instance_valid(weapon):
+		var blend := Color(1, 1, 1).lerp(col, clampf(0.22 + tier * 0.08 + ref_lv * 0.06, 0.0, 0.78))
+		Toon.set_instance_param(weapon, "tint_color", blend)
+		var sc := 1.0 + ref_lv * 0.045 + tier * 0.02
+		if state != S.FLYING:
+			weapon.scale = Vector3.ONE * sc
+	if _weapon_trail and is_instance_valid(_weapon_trail):
+		_weapon_trail.set_trail_color(Color(col.r, col.g, col.b, 0.90))
+	# 高品阶(玄阶及以上)或祭炼 ≥ +2 在背后生成旋转本命法宝灵环
+	if tier >= 2 or ref_lv >= 2:
+		var halo := Node3D.new()
+		halo.name = "TreasureHalo"
+		halo.position = Vector3(0.0, 1.32, -0.34)
+		var ring_mi := MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		var rad := 0.36 + minf(0.28, tier * 0.04 + ref_lv * 0.025)
+		torus.inner_radius = rad - 0.024
+		torus.outer_radius = rad
+		torus.rings = 24
+		torus.ring_segments = 6
+		ring_mi.mesh = torus
+		ring_mi.rotation.x = PI * 0.5
+		ring_mi.material_override = Fx.glow_mat(Color(col.r, col.g, col.b, 0.72))
+		ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		halo.add_child(ring_mi)
+		# 灵珠伴飞（按品阶/强化增加数量，最多 4 颗）
+		var orbs := mini(4, 1 + int((tier + ref_lv) / 2))
+		for k in orbs:
+			var ang := TAU * float(k) / float(orbs)
+			var orb := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.055
+			sm.height = 0.11
+			orb.mesh = sm
+			orb.material_override = Fx.glow_mat(col.lightened(0.2))
+			orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			orb.position = Vector3(cos(ang) * rad, sin(ang) * rad, 0.0)
+			halo.add_child(orb)
+		visual.add_child(halo)
+		_treasure_halo = halo
 
 
 func setup_stats(s: Dictionary) -> void:
@@ -224,8 +310,13 @@ func _physics_process(delta: float) -> void:
 		cooldowns[i] = maxf(0.0, cooldowns[i] - delta)
 	invuln = maxf(0.0, invuln - delta)
 	combo_timer = maxf(0.0, combo_timer - delta)
+	tribulation_shield_t = maxf(0.0, tribulation_shield_t - delta)
 	_since_hit += delta
 	_since_stamina += delta
+	if _treasure_halo and is_instance_valid(_treasure_halo):
+		_treasure_halo.rotate_z(1.4 * delta)
+	if _weapon_trail and is_instance_valid(_weapon_trail):
+		_weapon_trail.active = (state == S.ACTION or state == S.FLYING)
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta * 6.0)
 		Toon.set_instance_param(model, "hit_flash", _flash)
@@ -306,6 +397,17 @@ func is_flying() -> bool:
 	return state == S.FLYING
 
 
+func set_auto_nav(target_pos: Vector3, label := "") -> void:
+	auto_nav_target = target_pos
+	auto_nav_label = label
+	auto_nav_active = true
+
+
+func cancel_auto_nav() -> void:
+	auto_nav_active = false
+	auto_nav_label = ""
+
+
 func start_flight() -> bool:
 	if state != S.FREE:
 		return false
@@ -314,6 +416,7 @@ func start_flight() -> bool:
 	_fly_vel = Vector3(0.0, 6.0, 0.0)
 	anim.stop_action()
 	anim.pose = "fly"
+	_sfx("fly_start", 0.06)
 	if weapon:
 		if weapon.get_parent():
 			weapon.get_parent().remove_child(weapon)
@@ -336,6 +439,7 @@ func start_flight() -> bool:
 func stop_flight() -> void:
 	if state != S.FLYING:
 		return
+	cancel_auto_nav()
 	state = S.FREE
 	_fly_vel = Vector3.ZERO
 	velocity = Vector3.ZERO
@@ -355,17 +459,39 @@ func _state_flying(delta: float) -> void:
 		vy += 1.0
 	if _intent.get("descend_hold", false):
 		vy -= 1.0
+	# 玩家手动输入立刻接管自动导航
+	if auto_nav_active and (mv.length() > 0.15 or absf(vy) > 0.1):
+		cancel_auto_nav()
+		if is_player:
+			GameState.say("已切换手动御剑控制", Color(0.75, 0.88, 0.96))
 	var boost := bool(_intent.get("boost_hold", false))
-	var spd := 38.0 if boost else 21.0
+	var spd := 84.0 if boost else 42.0
 	var dir := Vector3(mv.x, vy * 0.85, mv.z)
+	if auto_nav_active:
+		var flat_to := Vector3(auto_nav_target.x - global_position.x, 0.0, auto_nav_target.z - global_position.z)
+		var dist := flat_to.length()
+		if dist < 12.0:
+			var label_copy := auto_nav_label
+			cancel_auto_nav()
+			global_position.x = auto_nav_target.x
+			global_position.z = auto_nav_target.z
+			global_position.y = maxf(auto_nav_target.y + 1.2, global_position.y - 6.0)
+			stop_flight()
+			if is_player and label_copy != "":
+				GameState.say("御剑抵达【%s】！" % label_copy, Color(0.58, 0.96, 0.72))
+			return
+		var cruise_y := maxf(auto_nav_target.y + 28.0, 34.0)
+		var dy := clampf((cruise_y - global_position.y) * 0.14, -0.7, 0.9)
+		dir = Vector3(flat_to.x / dist, dy, flat_to.z / dist)
+		spd = 76.0
 	var goal_vel := dir.normalized() * spd if dir.length() > 0.08 else Vector3.ZERO
 	_fly_vel = _fly_vel.lerp(goal_vel, 1.0 - exp(-4.8 * delta))
 	velocity = _fly_vel
 	move_and_slide()
-	var lim := TerrainGen.HALF - 8.0
+	var lim := TerrainGen.HALF - 10.0
 	global_position.x = clampf(global_position.x, -lim, lim)
 	global_position.z = clampf(global_position.z, -lim, lim)
-	global_position.y = clampf(global_position.y, -40.0, 185.0)
+	global_position.y = clampf(global_position.y, -40.0, 260.0)
 	var flat := Vector3(_fly_vel.x, 0.0, _fly_vel.z)
 	if flat.length() > 1.2:
 		face_dir(flat)
@@ -394,6 +520,8 @@ func _state_free(_delta: float) -> Vector3:
 	if anim.pose != "idle" and anim.pose != "fly":
 		anim.pose = "idle"
 	var move: Vector3 = _intent.get("move", Vector3.ZERO)
+	if auto_nav_active and move.length() > 0.15:
+		cancel_auto_nav()
 	var speed := walk_speed * (1.0 if _intent.get("run", true) else 0.45)
 	var mv := move * speed
 	var face = _intent.get("face", null)
@@ -490,12 +618,16 @@ func start_attack() -> void:
 	if combo_timer <= 0.0:
 		combo = 0
 	var defs := SkillBook.combo_for(skill_set)
-	var d: Dictionary = defs[combo % defs.size()]
+	var step := combo % defs.size()
+	var d: Dictionary = defs[step]
 	combo = (combo + 1) % defs.size()
 	var color := SkillBook.color_for(skill_set)
-	var do_lunge := func(): lunge(d.get("lunge", 3.5), 0.14)
+	var sfx_id := "sword_%d" % (step + 1)
+	var do_lunge := func():
+		_sfx(sfx_id, 0.1)
+		lunge(d.get("lunge", 3.5), 0.14)
 	var do_hit := func():
-		Fx.slash_arc(visual, color, d["roll"], d["range"] * 0.9)
+		Fx.slash_arc(visual, color, d["roll"], d["range"] * 0.95)
 		hit_arc(d["range"], d["angle"], d["mult"], d["poise"], 2.5)
 	begin_action("attack", d["anim"], d["len"], [[0.02, do_lunge], [d["hit"], do_hit]])
 
@@ -518,12 +650,13 @@ func start_dodge(dir: Vector3) -> void:
 	state = S.DODGE
 	_action_t = 0.0
 	_action_len = 0.34
-	invuln = 0.3
-	_dash_vel = dir * 15.0
+	invuln = 0.32
+	_dash_vel = dir * 15.5
 	_dash_time = 0.26
 	_dash_params = {}
 	face_dir(dir, true)
 	anim.play("dodge", 0.4)
+	_sfx("dodge_wind", 0.1)
 	Fx.burst(global_position + Vector3(0, 0.3, 0), Color(0.85, 0.95, 1.0, 0.5), 0.6, 0.2)
 
 
@@ -539,10 +672,10 @@ func _dash_sweep() -> void:
 		var o := f as Fighter
 		if o == null or _dash_hit.has(o) or not is_hostile(o) or not o.is_alive():
 			continue
-		if o.global_position.distance_to(global_position) < 1.6:
+		if o.global_position.distance_to(global_position) < 1.8:
 			_dash_hit[o] = true
 			o.take_hit(self, _dash_params["mult"], _dash_params["poise"], forward(), 6.0)
-			Fx.burst(o.global_position + Vector3(0, 1.1, 0), _dash_params.get("color", Color.WHITE), 0.8)
+			Fx.burst(o.global_position + Vector3(0, 1.1, 0), _dash_params.get("color", Color.WHITE), 0.9)
 
 
 func use_skill(i: int) -> bool:
@@ -649,6 +782,35 @@ func calc_damage(attacker: Fighter, mult: float) -> float:
 	return maxf(1.0, base * (1.0 - reduction) * supp * randf_range(0.92, 1.08))
 
 
+## 实景天雷渡劫受击（支持闪避无敌帧躲雷、格挡运功抗雷、渡劫护心丹减伤 55%）
+func take_tribulation_hit(raw_dmg: float) -> String:
+	if not is_alive():
+		return "dead"
+	if invuln > 0.0:
+		Fx.damage_number(global_position + Vector3(0, 2.3, 0), "完美闪雷！", Color(0.55, 0.96, 1.0), true)
+		_sfx("dodge_wind", 0.05)
+		return "dodged"
+	var dmg := raw_dmg
+	var tag_txt := "天雷轰顶！"
+	if state == S.BLOCK:
+		dmg *= 0.42
+		tag_txt = "运功抗雷"
+		_sfx("parry_clang", 0.06)
+	if tribulation_shield_t > 0.0:
+		dmg *= 0.45
+		tag_txt = "护心丹挡雷"
+	hp = maxf(0.0, hp - dmg)
+	_flash = 1.0
+	_since_hit = 0.0
+	Fx.damage_number(global_position + Vector3(0, 2.2, 0), "%s -%d" % [tag_txt, int(dmg)], Color(1.0, 0.72, 0.35), true)
+	Fx.camera_shake(0.45, 0.35)
+	Fx.hitstop(0.06, 0.15)
+	if hp <= 0.0:
+		_on_zero_hp(self)
+		return "failed"
+	return "survived"
+
+
 func take_hit(attacker: Fighter, mult: float, poise_dmg: float, kb_dir: Vector3, kb_force: float) -> bool:
 	if not is_alive():
 		return false
@@ -663,16 +825,21 @@ func take_hit(attacker: Fighter, mult: float, poise_dmg: float, kb_dir: Vector3,
 	to_att.y = 0
 	var facing := forward().dot(to_att.normalized()) > 0.25
 	if state == S.BLOCK and facing:
-		if block_time < 0.22:
-			# 精准格挡 → 弹反
-			Fx.burst(global_position + Vector3(0, 1.2, 0) + forward() * 0.6, Color(1.0, 0.9, 0.5), 1.1)
-			Fx.damage_number(global_position + Vector3(0, 2.2, 0), "弹反！", Color(1.0, 0.85, 0.3), true)
+		if block_time < 0.24:
+			# 精准格挡 → 弹反！强化火花 + 顿帧 + 震屏 + 金铁交鸣
+			Fx.parry_spark(global_position + Vector3(0, 1.25, 0) + forward() * 0.65)
+			Fx.damage_number(global_position + Vector3(0, 2.2, 0), "弹反！", Color(1.0, 0.88, 0.32), true)
+			_sfx("parry_clang", 0.06, 2.0)
+			if is_player or attacker.is_player:
+				Fx.hitstop(0.07, 0.10)
+				Fx.camera_shake(0.32, 0.22)
 			attacker.get_parried()
 			return false
 		dmg *= 0.25
 		stamina -= 10.0 + poise_dmg * 0.4
 		_since_stamina = 0.0
-		Fx.burst(global_position + Vector3(0, 1.2, 0) + forward() * 0.5, Color(0.8, 0.9, 1.0), 0.6)
+		_sfx("parry_clang", 0.15, -4.0)
+		Fx.burst(global_position + Vector3(0, 1.2, 0) + forward() * 0.5, Color(0.8, 0.9, 1.0), 0.7)
 		if stamina <= 0.0:
 			stamina = 0.0
 			stagger(1.3, "架势崩溃")
@@ -690,8 +857,16 @@ func take_hit(attacker: Fighter, mult: float, poise_dmg: float, kb_dir: Vector3,
 	_flash = 1.0
 	_knock = kb_dir.normalized() * kb_force
 	_knock.y = 0
+	var is_heavy := mult >= 1.5
+	_sfx("hit_heavy" if is_heavy else "hit_light", 0.1)
+	if is_player or attacker.is_player:
+		if is_heavy:
+			Fx.hitstop(0.05, 0.14)
+			Fx.camera_shake(0.24, 0.18)
+		else:
+			Fx.camera_shake(0.10, 0.10)
 	var col := Color(1, 1, 1) if not is_player else Color(1.0, 0.45, 0.4)
-	Fx.damage_number(global_position + Vector3(0, 2.0, 0), str(int(dmg)), col, mult >= 1.5)
+	Fx.damage_number(global_position + Vector3(0, 2.0, 0), str(int(dmg)), col, is_heavy)
 	if spar and hp <= max_hp * 0.1:
 		hp = max_hp * 0.1
 		state = S.STAGGER
@@ -705,6 +880,9 @@ func take_hit(attacker: Fighter, mult: float, poise_dmg: float, kb_dir: Vector3,
 		return true
 	if poise <= 0.0 and state != S.STAGGER:
 		stagger(1.2, "破防")
+		if is_player or attacker.is_player:
+			Fx.hitstop(0.06, 0.12)
+			Fx.camera_shake(0.28, 0.2)
 	elif state == S.FREE or state == S.BLOCK:
 		anim.play("flinch", 0.25)
 	return true

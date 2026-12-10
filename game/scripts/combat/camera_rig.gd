@@ -10,9 +10,15 @@ var arm: SpringArm3D
 var cam: Camera3D
 var distance := 5.5
 var height := 1.55
+var _shake_time := 0.0
+var _shake_dur := 0.01
+var _shake_amp := 0.0
+var _fov_target := 62.0
+var _fov_punch := 0.0
 
 
 func _ready() -> void:
+	add_to_group("camera_rig")
 	arm = SpringArm3D.new()
 	arm.spring_length = distance
 	arm.collision_mask = 1
@@ -20,9 +26,39 @@ func _ready() -> void:
 	add_child(arm)
 	cam = Camera3D.new()
 	cam.fov = 62.0
-	cam.far = 2600.0
+	cam.far = 3600.0
 	arm.add_child(cam)
 	cam.current = true
+	apply_quality(GameState.graphics_quality)
+	if not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
+
+
+func _on_settings_changed() -> void:
+	apply_quality(GameState.graphics_quality)
+
+
+func apply_quality(q: int) -> void:
+	if cam == null:
+		return
+	match q:
+		0:
+			cam.far = 1800.0
+		2:
+			cam.far = 4200.0
+		_:
+			cam.far = 3200.0
+
+
+func shake(strength := 0.25, duration := 0.22) -> void:
+	if strength >= _shake_amp or _shake_time <= 0.0:
+		_shake_amp = strength
+		_shake_dur = maxf(0.05, duration)
+		_shake_time = _shake_dur
+
+
+func fov_punch(delta_fov := 5.0) -> void:
+	_fov_punch = clampf(_fov_punch + delta_fov, -8.0, 12.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -54,8 +90,22 @@ func _process(delta: float) -> void:
 			yaw = lerp_angle(yaw, want, 1.0 - exp(-6.0 * delta))
 			pitch = lerpf(pitch, -0.28, 1.0 - exp(-3.0 * delta))
 	rotation = Vector3(pitch, yaw, 0)
-	var want_dist := distance + (2.4 if (follow is Fighter and (follow as Fighter).is_flying()) else 0.0)
+	var flying := (follow is Fighter and (follow as Fighter).is_flying())
+	var want_dist := distance + (2.4 if flying else 0.0)
 	arm.spring_length = lerpf(arm.spring_length, want_dist, 1.0 - exp(-8.0 * delta))
+	# 屏幕震动 + FOV 动态冲击
+	if cam:
+		if _shake_time > 0.0:
+			_shake_time = maxf(0.0, _shake_time - delta)
+			var k := (_shake_time / _shake_dur) * _shake_amp
+			cam.h_offset = randf_range(-k, k)
+			cam.v_offset = randf_range(-k, k)
+		else:
+			cam.h_offset = lerpf(cam.h_offset, 0.0, 1.0 - exp(-16.0 * delta))
+			cam.v_offset = lerpf(cam.v_offset, 0.0, 1.0 - exp(-16.0 * delta))
+		_fov_punch = lerpf(_fov_punch, 0.0, 1.0 - exp(-10.0 * delta))
+		_fov_target = (67.0 if flying else 62.0) + _fov_punch
+		cam.fov = lerpf(cam.fov, _fov_target, 1.0 - exp(-10.0 * delta))
 
 
 ## 相机水平朝向（用于把输入转换到世界空间）

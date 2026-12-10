@@ -130,6 +130,250 @@ def front_path(surf, specs, off, sub=2):
     return pts, nrms
 
 
+HEAD_RINGS_BASE = [
+    (.055, .014, .014, 0, -.050),
+    (.070, .040, .040, 0, -.040),
+    (.095, .066, .068, 0, -.024),
+    (.128, .085, .088, 0, -.012),
+    (.165, .096, .100, 0, -.002),
+    (.205, .100, .105, 0, .004),
+    (.245, .094, .101, 0, .009),
+    (.280, .074, .083, 0, .012),
+    (.305, .036, .040, 0, .012),
+]
+
+
+def build_sculpted_head(head_z=HEAD_Z, rx_scale=1.0, ry_scale=1.0, nose_scale=1.0, chin_sharp=1.0):
+    """生成带立体鼻梁、眉弓/眼窝起伏与柔和唇部/下颌塑形的国漫头部网格。"""
+    head_rings = [
+        (head_z + z, rx * rx_scale, ry * ry_scale, cx, cy)
+        for z, rx, ry, cx, cy in HEAD_RINGS_BASE
+    ]
+    # seg=24 (可被 4 整除) 确保正前方 -Y 存在精确中线顶点，雕刻对称挺拔鼻梁与双唇
+    head_g = loft(head_rings, seg=24, cap_bottom=0.004, cap_top=0.008, smooth_sub=1)
+
+    def sculpt(v):
+        if v.y >= -0.02:
+            return v
+        zr = v.z - head_z
+        ax = abs(v.x)
+        dy = 0.0
+        dz = 0.0
+        # 1. 细腻立体鼻梁与微翘鼻尖（无独立网格描边黑圈，赛璐璐光影自然过渡）
+        if 0.104 < zr < 0.198 and ax < 0.036 * rx_scale:
+            gx = math.exp(-(v.x / (0.0124 * rx_scale)) ** 2)
+            if zr <= 0.128:
+                gz = math.exp(-((0.128 - zr) / 0.0110) ** 2)
+            else:
+                gz = (0.44 + 0.56 * math.exp(-((zr - 0.128) / 0.034) ** 2)) * clamp01((0.198 - zr) / 0.024)
+            dy -= 0.0148 * nose_scale * gx * gz
+            dz += 0.0024 * nose_scale * gx * math.exp(-((zr - 0.129) / 0.010) ** 2)
+        # 2. 柔和眉骨微隆与浅眼窝平面
+        if 0.132 < zr < 0.222 and ax < 0.078 * rx_scale:
+            dy -= 0.0030 * math.exp(-((zr - 0.198) / 0.014) ** 2) * math.exp(-((ax - 0.034 * rx_scale) / (0.028 * rx_scale)) ** 2)
+            dy += 0.0026 * math.exp(-((zr - 0.160) / 0.018) ** 2) * math.exp(-((ax - 0.038 * rx_scale) / (0.020 * rx_scale)) ** 2)
+        # 3. 轻盈唇峰与下颌线条
+        if 0.056 < zr < 0.114 and ax < 0.036 * rx_scale:
+            lx = math.exp(-(v.x / (0.021 * rx_scale)) ** 2)
+            dy -= 0.0038 * lx * (math.exp(-((zr - 0.095) / 0.0055) ** 2) + 0.92 * math.exp(-((zr - 0.086) / 0.0060) ** 2))
+            dy += 0.0014 * lx * math.exp(-((zr - 0.091) / 0.0030) ** 2)
+            dy -= 0.0024 * chin_sharp * math.exp(-(v.x / (0.022 * rx_scale)) ** 2) * math.exp(-((zr - 0.068) / 0.012) ** 2)
+        return Vector((v.x, v.y + dy, v.z + dz))
+
+    head_g.map_verts(sculpt)
+    return head_g
+
+
+def add_anime_face(mb, hs, cfg, head_z=HEAD_Z, rx_scale=1.0):
+    """在已构建的头部曲面上叠加精细动漫眉眼、双高光、微笑/冷峻唇线与额饰/抹额。"""
+    demon = cfg.get("style") == "demon"
+    ew, eh, et = cfg["eye_w"], cfg["eye_h"], cfg["eye_tilt"]
+    eye_mat = cfg["eye"]
+    lash_mat = cfg.get("lash", cfg["brow"])
+    glow_eye = eye_mat.startswith("glow_")
+    slit_pupil = cfg.get("eye_slit", False)
+    ez = head_z + 0.160
+    ex = 0.038 * rx_scale
+
+    # 1. 精致分层眼睛（眼白/虹膜/竖瞳/双高光 + 上下睫毛 + 剑眉/柳眉）
+    for s in (1, -1):
+        loc, n = hs.front(s * ex, ez)
+        if loc is None:
+            continue
+        M_ = frame_matrix(loc - n * 0.0012, n)
+        if not glow_eye:
+            # 眼白底衬 + 彩色/墨玉虹膜
+            mb.add(disc_shape(ew * 1.18, eh * 0.88, 12, 0.0024, s * et), "eye_white", xf=M_)
+            mb.add(disc_shape(ew * 0.85, eh * 0.95, 12, 0.0028, s * et), eye_mat, xf=M_ @ T(0, 0, 0.0004))
+            if slit_pupil:
+                mb.add(disc_shape(ew * 0.23, eh * 0.80, 10, 0.0029, s * et), "eye_dark", xf=M_ @ T(0, 0, 0.0008))
+            # 双高光点睛
+            hl1 = disc_shape(0.0046, 0.0046, 8, 0.0030)
+            mb.add(hl1, "eye_white", xf=M_ @ T(0.0052, 0.0044, 0.0011))
+            hl2 = disc_shape(0.0022, 0.0022, 6, 0.0030)
+            mb.add(hl2, "eye_white", xf=M_ @ T(-0.0046, -0.0038, 0.0011))
+        else:
+            mb.add(disc_shape(ew * 1.06, eh * 0.96, 12, 0.0032, s * et), eye_mat, xf=M_)
+
+        # 精致弧形上眼线（带眼尾飞梢）
+        lash = []
+        for k in range(7):
+            u = k / 6
+            x = s * (0.014 + 0.050 * u) * rx_scale
+            wing = 0.0025 * max(0.0, u - 0.72) / 0.28 if cfg.get("lash_wing", False) else 0.0
+            z = ez + eh * 0.84 + 0.0042 * math.sin(math.pi * u) + (u - 0.45) * 0.048 * math.tan(math.radians(et)) + wing
+            lash.append((x, z))
+        pts, nrms = front_path(hs, lash, 0.0013, sub=0)
+        if len(pts) >= 2:
+            lw = [0.0022, 0.0042, 0.0054, 0.0056, 0.0050, 0.0038, 0.0018][:len(pts)]
+            mb.add(ribbon(pts, nrms, lw, 0.0036), lash_mat)
+
+        # 柔和下眼尾细睫毛（提升三渲二近景眼神清晰度）
+        if not glow_eye:
+            low_lash = []
+            for k in range(4):
+                u = k / 3
+                x = s * (0.032 + 0.028 * u) * rx_scale
+                z = ez - eh * 0.82 + (u - 0.2) * 0.022 * math.tan(math.radians(et))
+                low_lash.append((x, z))
+            lpts, lnrms = front_path(hs, low_lash, 0.0010, sub=0)
+            if len(lpts) >= 2:
+                mb.add(ribbon(lpts, lnrms, [0.0010, 0.0018, 0.0016, 0.0009][:len(lpts)], 0.0024), lash_mat)
+
+        # 眉形（可配粗细、眉峰弧度、上挑角度）
+        brow_thick = cfg.get("brow_thick", 0.0068)
+        brow_arch = cfg.get("brow_arch", 0.0062)
+        brow_tilt = cfg.get("brow_tilt", 0.0105 if demon else 0.0050)
+        brow_len = cfg.get("brow_len", 0.053)
+        brow = []
+        for k in range(7):
+            u = k / 6
+            x = s * (0.016 + brow_len * u) * rx_scale
+            z = ez + 0.043 + brow_arch * math.sin(math.pi * (u ** 0.85)) + u * brow_tilt
+            brow.append((x, z))
+        pts, nrms = front_path(hs, brow, 0.0014, sub=0)
+        if len(pts) >= 2:
+            wl = [brow_thick * (0.72 + 0.28 * math.sin(math.pi * min(1.0, i / (len(pts) - 1) * 1.15)))
+                  * (1.0 - 0.62 * (i / (len(pts) - 1)) ** 1.4) for i in range(len(pts))]
+            mb.add(ribbon(pts, nrms, wl, 0.0038), cfg["brow"])
+
+    # 2. 柔美唇线与柔和下唇弧度（女修饱满樱唇 / 男修俊朗利落唇线）
+    lip_mat = cfg.get("lip", "mouth")
+    lip_soft_mat = cfg.get("lip_soft", "lip_soft")
+    full_lips = cfg.get("full_lips", False)
+    smile = cfg.get("mouth_smile", -0.0012 if demon else 0.0014)
+    mw = cfg.get("mouth_w", 0.0145) * rx_scale
+    mz = head_z + 0.0920
+    mouth_spec = [
+        (-mw, mz + smile), (-mw * 0.58, mz + 0.0004), (-mw * 0.24, mz + 0.0009),
+        (0.0, mz - 0.0005),
+        (mw * 0.24, mz + 0.0009), (mw * 0.58, mz + 0.0004), (mw, mz + smile),
+    ]
+    mpts, mn = front_path(hs, mouth_spec, 0.0008, sub=0)
+    if len(mpts) >= 2:
+        mw_prof = ([0.0013, 0.0023, 0.0030, 0.0026, 0.0030, 0.0023, 0.0013] if full_lips
+                   else [0.0012, 0.0022, 0.0027, 0.0024, 0.0027, 0.0022, 0.0012])[:len(mpts)]
+        mb.add(ribbon(mpts, mn, mw_prof, 0.0026), lip_mat)
+    if full_lips:
+        low_lip_spec = [
+            (-mw * 0.62, mz - 0.0032), (-mw * 0.28, mz - 0.0044),
+            (0.0, mz - 0.0048),
+            (mw * 0.28, mz - 0.0044), (mw * 0.62, mz - 0.0032),
+        ]
+        llpts, lln = front_path(hs, low_lip_spec, 0.0006, sub=0)
+        if len(llpts) >= 2:
+            llw = [0.0010, 0.0022, 0.0028, 0.0022, 0.0010][:len(llpts)]
+            mb.add(ribbon(llpts, lln, llw, 0.0022), lip_soft_mat)
+    else:
+        # 男修精致微弧下唇影（紧贴唇线不显口红感）
+        low_lip_spec = [(-mw * 0.42, mz - 0.0022), (0.0, mz - 0.0028), (mw * 0.42, mz - 0.0022)]
+        llpts, lln = front_path(hs, low_lip_spec, 0.0004, sub=0)
+        if len(llpts) >= 2:
+            mb.add(ribbon(llpts, lln, [0.0009, 0.0018, 0.0009][:len(llpts)], 0.0018), lip_soft_mat)
+
+    # 3. 精致额饰 / 抹额 / 眉心印记
+    fh = cfg.get("forehead", "none")
+    if fh == "circlet_righteous":
+        fz = head_z + 0.228
+        band_spec = [(-158, fz), (-132, fz), (-108, fz), (-90, fz), (-72, fz), (-48, fz), (-22, fz)]
+        pts, nrms = surf_path(hs, band_spec, 0.0016, sub=1)
+        if len(pts) >= 2:
+            mb.add(ribbon(pts, nrms, 0.0115, 0.0038), cfg.get("trim", "trim_azure"))
+        pts2, nrms2 = surf_path(hs, [(-132, fz), (-108, fz), (-90, fz), (-72, fz), (-48, fz)], 0.0028, sub=1)
+        if len(pts2) >= 2:
+            mb.add(ribbon(pts2, nrms2, 0.0036, 0.0022), "metal_silver")
+        loc, n = hs.front(0.0, fz)
+        if loc is not None:
+            M_ = frame_matrix(loc + n * 0.0018, n)
+            mb.add(disc_shape(0.012, 0.009, 6, 0.0036), "metal_silver", smooth=False, xf=M_)
+            mb.add(disc_shape(0.0068, 0.0052, 8, 0.0044), "jade_green", xf=M_ @ T(0, 0, 0.0008))
+    elif fh == "circlet_demon":
+        fz = head_z + 0.232
+        band_spec = [(-154, fz + 0.004), (-125, fz + 0.002), (-104, fz - 0.002), (-90, fz - 0.007),
+                     (-76, fz - 0.002), (-55, fz + 0.002), (-26, fz + 0.004)]
+        pts, nrms = surf_path(hs, band_spec, 0.0018, sub=1)
+        if len(pts) >= 2:
+            mb.add(ribbon(pts, nrms, 0.0095, 0.0040), "armor_black")
+        loc, n = hs.front(0.0, fz - 0.002)
+        if loc is not None:
+            M_ = frame_matrix(loc + n * 0.0012, n)
+            mb.add(disc_shape(0.010, 0.018, 4, 0.0032), "armor_black", smooth=False, xf=M_)
+            mb.add(disc_shape(0.0062, 0.0135, 4, 0.0040), "glow_purple", smooth=False, xf=M_ @ T(0, 0, 0.0006))
+    elif fh == "circlet_elder":
+        fz = head_z + 0.228
+        band_spec = [(-156, fz), (-128, fz), (-90, fz), (-52, fz), (-24, fz)]
+        pts, nrms = surf_path(hs, band_spec, 0.0016, sub=1)
+        if len(pts) >= 2:
+            mb.add(ribbon(pts, nrms, 0.0125, 0.0038), "trim_slate")
+        loc, n = hs.front(0.0, fz)
+        if loc is not None:
+            M_ = frame_matrix(loc + n * 0.0018, n)
+            mb.add(disc_shape(0.011, 0.011, 10, 0.0036), "metal_bronze", smooth=False, xf=M_)
+            mb.add(disc_shape(0.0055, 0.0055, 8, 0.0044), "jade_green", xf=M_ @ T(0, 0, 0.0008))
+    elif fh == "huadian_fairy":
+        # 莲瓣花钿 + 金丝眉心链
+        fz = head_z + 0.224
+        chain_spec = [(-148, fz + 0.010), (-122, fz + 0.005), (-102, fz + 0.002), (-90, fz + 0.001),
+                      (-78, fz + 0.002), (-58, fz + 0.005), (-32, fz + 0.010)]
+        pts, nrms = surf_path(hs, chain_spec, 0.0015, sub=1)
+        if len(pts) >= 2:
+            mb.add(ribbon(pts, nrms, 0.0032, 0.0024), "metal_gold_bright")
+        loc, n = hs.front(0.0, fz)
+        if loc is not None:
+            M_ = frame_matrix(loc + n * 0.0008, n)
+            for ang, ox, oy in ((0, 0.0, 0.0055), (32, -0.0065, 0.0015), (-32, 0.0065, 0.0015)):
+                mb.add(disc_shape(0.0036, 0.0072, 6, 0.0026, ang), "trim_sakura", xf=M_ @ T(ox, oy, 0))
+            mb.add(disc_shape(0.0034, 0.0034, 8, 0.0034), "glow_gold", xf=M_ @ T(0, -0.001, 0.0006))
+    elif fh == "flame_fox":
+        # 妖狐眉心三簇灵火印 + 眼角绯红挑线
+        fz = head_z + 0.224
+        loc, n = hs.front(0.0, fz)
+        if loc is not None:
+            M_ = frame_matrix(loc + n * 0.0008, n)
+            mb.add(disc_shape(0.0046, 0.0115, 6, 0.0028), "glow_fox", xf=M_ @ T(0, 0.002, 0))
+            for s in (1, -1):
+                mb.add(disc_shape(0.0030, 0.0078, 6, 0.0026, s * 28), "glow_fox", xf=M_ @ T(s * 0.0065, -0.001, 0))
+        for s in (1, -1):
+            accent = [(s * 0.054 * rx_scale, ez + 0.003), (s * 0.064 * rx_scale, ez + 0.008), (s * 0.072 * rx_scale, ez + 0.013)]
+            apts, anrms = front_path(hs, accent, 0.0011, sub=0)
+            if len(apts) >= 2:
+                mb.add(ribbon(apts, anrms, [0.0030, 0.0022, 0.0008], 0.0024), "trim_crimson")
+    elif fh == "crown_warlord":
+        # 魔尊/天将黑金重眉甲护额 + 金焰核心
+        fz = head_z + 0.228
+        band_spec = [(-160, fz + 0.008), (-130, fz + 0.004), (-106, fz - 0.002), (-90, fz - 0.014),
+                     (-74, fz - 0.002), (-50, fz + 0.004), (-20, fz + 0.008)]
+        pts, nrms = surf_path(hs, band_spec, 0.0032, sub=1)
+        if len(pts) >= 2:
+            mb.add(ribbon(pts, nrms, 0.018, 0.0075), "metal_obsidian")
+            mb.add(ribbon([p + nr * 0.0035 for p, nr in zip(pts, nrms)], nrms, 0.006, 0.003), "metal_gold_dark")
+        loc, n = hs.front(0.0, fz - 0.003)
+        if loc is not None:
+            M_ = frame_matrix(loc + n * 0.0055, n)
+            mb.add(disc_shape(0.014, 0.022, 4, 0.0055), "metal_gold_bright", smooth=False, xf=M_)
+            mb.add(disc_shape(0.0085, 0.0155, 4, 0.0068), "glow_gold", smooth=False, xf=M_ @ T(0, 0, 0.0012))
+
+
 def build_character(name, cfg):
     demon = cfg["style"] == "demon"
     wx, hz = cfg["scale"]
@@ -222,12 +466,11 @@ def build_character(name, cfg):
     torso = mb.build(W((0, 0, HIPS_Z)), hips)
 
     # ------------------------------------------------------------------ Head
-    hr = [(.055, .014, .014, 0, -.050), (.070, .040, .040, 0, -.040), (.100, .070, .070, 0, -.022),
-          (.135, .088, .090, 0, -.010), (.175, .098, .102, 0, 0), (.215, .100, .106, 0, .005),
-          (.255, .092, .100, 0, .010), (.285, .070, .080, 0, .012), (.305, .036, .040, 0, .012)]
+    hr = HEAD_RINGS_BASE
     K = 1.0
-    head_rings = [(HEAD_Z + z, rx * K, ry * K, cx, cy) for z, rx, ry, cx, cy in hr]
-    head_g = loft(head_rings, seg=18, cap_bottom=0.004, cap_top=0.008, smooth_sub=1)
+    head_g = build_sculpted_head(HEAD_Z, rx_scale=K, ry_scale=K,
+                                 nose_scale=1.08 if demon else 1.0,
+                                 chin_sharp=1.15 if demon else 1.0)
     hs = Surface(head_g)
     mb = MB("Head")
     mb.push(SC)
@@ -237,39 +480,9 @@ def build_character(name, cfg):
         ear = uvsphere(1.0, 6, 4)
         ear.transform(T(s * 0.099, 0.012, HEAD_Z + 0.158) @ R('Z', s * 15) @ S(0.012, 0.02, 0.03))
         mb.add(ear, cfg["skin"])
-    # 眼睛 / 高光 / 上眼线 / 眉毛
-    ew, eh, et = cfg["eye_w"], cfg["eye_h"], cfg["eye_tilt"]
-    ez = HEAD_Z + 0.160
-    for s in (1, -1):
-        loc, n = hs.front(s * 0.038, ez)
-        M_ = frame_matrix(loc - n * 0.0012, n)
-        mb.add(disc_shape(ew, eh, 12, 0.003, s * et), cfg["eye"], xf=M_)
-        if not demon:
-            hl = disc_shape(0.0050, 0.0050, 8, 0.0042)
-            mb.add(hl, "eye_white", xf=M_ @ T(0.006, 0.005, 0))
-        lash = []
-        for k in range(6):
-            u = k / 5
-            x = s * (0.015 + 0.048 * u)
-            z = ez + eh * 0.85 + 0.004 * math.sin(math.pi * u) + (u - 0.45) * 0.048 * math.tan(math.radians(et))
-            lash.append((x, z))
-        pts, nrms = front_path(hs, lash, 0.0015, sub=0)
-        mb.add(ribbon(pts, nrms, [0.0035] + [0.0055] * (len(pts) - 2) + [0.003], 0.004), cfg["brow"])
-        brow = []
-        for k in range(6):
-            u = k / 5
-            x = s * (0.017 + 0.052 * u)
-            z = ez + 0.043 + 0.006 * math.sin(math.pi * u) + u * (0.010 if demon else 0.005)
-            brow.append((x, z))
-        pts, nrms = front_path(hs, brow, 0.0015, sub=0)
-        wl = [0.007 - 0.004 * (i / (len(pts) - 1)) for i in range(len(pts))]
-        mb.add(ribbon(pts, nrms, wl, 0.004), cfg["brow"])
-    mpts, mn = front_path(hs, [(-0.012, HEAD_Z + 0.092), (0, HEAD_Z + 0.0905), (0.012, HEAD_Z + 0.092)], 0.001, 2)
-    mb.add(ribbon(mpts, mn, 0.0032, 0.003), "mouth")
-    if demon:
-        loc, n = hs.front(0.0, HEAD_Z + 0.232)
-        mb.add(disc_shape(0.006, 0.014, 4, 0.003), "glow_purple", smooth=False,
-               xf=frame_matrix(loc - n * 0.001, n))
+    face_cfg = dict(cfg)
+    face_cfg.setdefault("forehead", "circlet_demon" if demon else "circlet_righteous")
+    add_anime_face(mb, hs, face_cfg, head_z=HEAD_Z, rx_scale=K)
     head = mb.build(W((0, 0, HEAD_Z)), torso)
 
     # ------------------------------------------------------------------ Hair

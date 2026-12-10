@@ -42,6 +42,12 @@ run_shot "12_mobile_touch"        --scene=region --region=qingyun --newgame --to
 run_shot "13_qingyun_night_storm" --scene=region --region=qingyun --newgame --time=night --weather=storm --shot-delay=2.8
 run_shot "14_opening_story"       --scene=region --region=qingyun --newgame --story=1 --shot-delay=2.5
 run_shot "15_codex_panel"         --scene=region --region=qingyun --newgame --panel=1 --shot-delay=2.5
-run_shot "16_sword_flight"        --scene=region --region=qingyun --newgame --scenario=fly --shot-delay=2.5
+run_shot "16_sword_flight"        --scene=region --region=qingyun --newgame --scenario=fly --treasure=taibai_sword --refine=4 --shot-delay=2.5
+run_shot "17_world_map"           --scene=region --region=qingyun --newgame --scenario=world_map --shot-delay=2.5
+run_shot "18_cave_panel"          --scene=region --region=qingyun --newgame --scenario=cave --shot-delay=2.5
+run_shot "19_tribulation"         --scene=region --region=qingyun --newgame --scenario=tribulation --shot-delay=3.2
+run_shot "20_beast_and_halo"      --scene=region --region=yaojie --newgame --scenario=beast --treasure=taibai_sword --refine=5 --shot-delay=3.8
+run_shot "21_sword_tomb_poi"      --scene=region --region=qingyun --newgame --scenario=sword_tomb --shot-delay=2.5
+run_shot "22_bounty_board"        --scene=region --region=qingyun --newgame --scenario=bounty --shot-delay=2.5
 
 echo "==> All screenshots saved in $OUT"

@@ -141,6 +141,36 @@ def _paint_part_weights(part_name, obj, p):
             if leg_share > 1e-4:
                 _add_weight(obj, i, "ThighL" if x >= 0 else "ThighR", rem * leg_share)
 
+        elif part_name == "Beard":
+            # 上段紧贴下颌绑定到 Head，垂至胸口部分平滑过渡至 Chest，转头不穿模
+            t = _smooth01((head_z + 0.04 * hz - z) / (0.20 * hz)) * 0.82
+            _add_weight(obj, i, "Head", 1.0 - t)
+            _add_weight(obj, i, "Chest", t)
+
+        elif part_name == "Cape":
+            # 披风肩部固定在 Chest，向下平滑过渡给 RobeBack 随奔跑/挥砍/御剑猎猎飘扬
+            t = _smooth01((1.34 * hz - z) / (0.48 * hz)) * 0.92
+            _add_weight(obj, i, "Chest", 1.0 - t)
+            _add_weight(obj, i, "RobeBack", t)
+
+        elif part_name == "FoxTails":
+            # 三条狐尾根部锚定在 Hips，沿尾部展开长度平滑过渡到 RobeBack 随移动/挥击摆动
+            dist = math.hypot(x * 0.55, max(0.0, y - 0.09 * wx))
+            t = _smooth01(dist / (0.20 * wx)) * 0.92
+            _add_weight(obj, i, "Hips", 1.0 - t)
+            _add_weight(obj, i, "RobeBack", t)
+
+        elif part_name == "Scarf":
+            # 仙子披帛：肩背高拱段随 Chest（略融 HairBack），垂落长飘带平滑过渡到 RobeBack
+            if z > 1.26 * hz:
+                t_hb = _smooth01((y - 0.06 * wx) / (0.14 * wx)) * 0.35
+                _add_weight(obj, i, "Chest", 1.0 - t_hb)
+                _add_weight(obj, i, "HairBack", t_hb)
+            else:
+                t = _smooth01((1.26 * hz - z) / (0.42 * hz)) * 0.90
+                _add_weight(obj, i, "Chest", 1.0 - t)
+                _add_weight(obj, i, "RobeBack", t)
+
     _normalize_weights(obj)
 
 
@@ -214,7 +244,7 @@ def _pose_euler(bone_name, fwd_deg=0.0, twist_left_deg=0.0, out_right_deg=0.0):
     return (math.radians(-fwd_deg), math.radians(-twist_left_deg), math.radians(out_right_deg))
 
 
-def _bake_clip(arm_obj, clip_name, keyframes, bone_names):
+def _bake_clip(arm_obj, clip_name, keyframes, bone_names, loc_scale=1.0):
     """将 {frame: {bone: (fwd, twist_l, right) 或 (fwd, twist_l, right, (dx,dy,dz))}} 烘焙为 NLA Track。"""
     act = bpy.data.actions.new(name=clip_name)
     arm_obj.animation_data.action = act
@@ -231,7 +261,7 @@ def _bake_clip(arm_obj, clip_name, keyframes, bone_names):
             elif len(spec) == 4:
                 pb.rotation_euler = _pose_euler(bn, spec[0], spec[1], spec[2])
                 # Hips 骨骼局部 +Y = 世界 +Z（向上），局部 +Z = 世界 -Y（朝前）
-                dx, dy_up, dz_fwd = spec[3]
+                dx, dy_up, dz_fwd = (c * loc_scale for c in spec[3])
                 pb.location = (dx, dy_up, dz_fwd) if bn in UP_BONES else (dx, -dy_up, -dz_fwd)
             else:
                 pb.rotation_euler = _pose_euler(bn, spec[0], spec[1], spec[2])
@@ -248,15 +278,18 @@ def _bake_clip(arm_obj, clip_name, keyframes, bone_names):
     arm_obj.animation_data.action = None
 
 
-def _build_all_animations(arm_obj):
+def _build_all_animations(arm_obj, loc_scale=1.0):
     """制作全部 21 套仙侠实战与修行骨骼动画（含真实肘/膝弯曲、腰胸扭转、飘发与衣摆联动）。"""
     bpy.context.view_layer.objects.active = arm_obj
     bpy.ops.object.mode_set(mode='POSE')
     arm_obj.animation_data_create()
     bones = [b.name for b in arm_obj.pose.bones]
 
+    def bake(clip_name, keyframes, bone_names):
+        _bake_clip(arm_obj, clip_name, keyframes, bone_names, loc_scale=loc_scale)
+
     # 1. idle（循环 60 帧 = 2.0s）：自然呼吸 + 微抬持剑手肘 + 长发微拂
-    _bake_clip(arm_obj, "idle", {
+    bake("idle", {
         1: {
             "Spine": (2, 0, 0), "Chest": (2, 0, 0), "Head": (-2, 0, 0),
             "UpperArmL": (4, 0, -8), "ForearmL": (16, 0, 0),
@@ -285,7 +318,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 2. run（循环 24 帧 = 0.8s）：真正屈膝跨步、摆臂屈肘、腰胸反扭、长发下裳飘起！
-    _bake_clip(arm_obj, "run", {
+    bake("run", {
         1: {
             "Hips": (6, 8, 0, (0, -0.04, 0)),
             "Spine": (8, -6, 0), "Chest": (6, -8, 0), "Head": (-10, 4, 0),
@@ -334,7 +367,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 3. jump：腾空提膝展臂
-    _bake_clip(arm_obj, "jump", {
+    bake("jump", {
         1: {
             "Hips": (4, 0, 0, (0, 0.06, 0)), "Spine": (6, 0, 0), "Chest": (4, 0, 0),
             "ThighL": (54, 0, -6), "ShinL": (-78, 0, 0),
@@ -367,7 +400,7 @@ def _build_all_animations(arm_obj):
     med_mid["Hips"] = (0, 0, 0, (0, -0.63, 0))
     med_mid["Chest"] = (-5, 0, 0)
     med_mid["HairBack"] = (-12, 0, 0)
-    _bake_clip(arm_obj, "meditate", {1: med_base, 30: med_mid, 60: med_base}, bones)
+    bake("meditate", {1: med_base, 30: med_mid, 60: med_base}, bones)
 
     # 5. fly（循环 40 帧）：御剑凌空破风姿势（单手负后、单手剑诀、长发下裳猎猎向后飘飞）
     fly_a = {
@@ -383,7 +416,7 @@ def _build_all_animations(arm_obj):
     fly_b["Hips"] = (8, -14, 0, (0, 0.09, 0))
     fly_b["HairBack"] = (-68, 0, -6)
     fly_b["RobeBack"] = (-64, 0, 0)
-    _bake_clip(arm_obj, "fly", {1: fly_a, 20: fly_b, 40: fly_a}, bones)
+    bake("fly", {1: fly_a, 20: fly_b, 40: fly_a}, bones)
 
     # 6. block（循环 30 帧）：横剑格挡防御架势（屈膝扎马 + 右肘横剑护胸）
     blk = {
@@ -395,7 +428,7 @@ def _build_all_animations(arm_obj):
         "UpperArmL": (62, -20, 16), "ForearmL": (78, 0, 24),
         "HairBack": (-16, 0, 0), "RobeBack": (-16, 0, 0),
     }
-    _bake_clip(arm_obj, "block", {1: blk, 30: blk}, bones)
+    bake("block", {1: blk, 30: blk}, bones)
 
     # 7. channel（循环 30 帧）：摄魂/超度引导手诀
     ch_a = {
@@ -410,7 +443,7 @@ def _build_all_animations(arm_obj):
     ch_b = dict(ch_a)
     ch_b["UpperArmR"] = (102, 0, 10)
     ch_b["HairBack"] = (-28, 0, 6)
-    _bake_clip(arm_obj, "channel", {1: ch_a, 15: ch_b, 30: ch_a}, bones)
+    bake("channel", {1: ch_a, 15: ch_b, 30: ch_a}, bones)
 
     # 8. kneel：重伤魂离半跪
     kn = {
@@ -422,7 +455,7 @@ def _build_all_animations(arm_obj):
         "UpperArmR": (24, 0, 14), "ForearmR": (36, 0, 0),
         "HairBack": (16, 0, 0), "RobeFront": (35, 0, 0),
     }
-    _bake_clip(arm_obj, "kneel", {1: kn, 30: kn}, bones)
+    bake("kneel", {1: kn, 30: kn}, bones)
 
     # 9. dead：倒地身亡
     dd = {
@@ -433,10 +466,10 @@ def _build_all_animations(arm_obj):
         "ThighL": (8, 0, -12), "ShinL": (-14, 0, 0),
         "ThighR": (4, 0, 14), "ShinR": (-10, 0, 0),
     }
-    _bake_clip(arm_obj, "dead", {1: dd, 15: dd}, bones)
+    bake("dead", {1: dd, 15: dd}, bones)
 
     # 10. slash1（14 帧）：右肩高举斜劈斩（蓄力 → 爆发斜斩 → 收势）
-    _bake_clip(arm_obj, "slash1", {
+    bake("slash1", {
         1: {
             "Hips": (4, -22, 0, (0, -0.05, 0)), "Spine": (-6, -18, 0), "Chest": (-8, -22, 0), "Head": (4, 24, 0),
             "UpperArmR": (132, -20, 42), "ForearmR": (66, 0, 0),
@@ -457,7 +490,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 11. slash2（14 帧）：反手横撩斩
-    _bake_clip(arm_obj, "slash2", {
+    bake("slash2", {
         1: {
             "Hips": (6, 26, 0, (0, -0.06, 0)), "Spine": (8, 22, 0), "Chest": (6, 26, 0), "Head": (-6, -24, 0),
             "UpperArmR": (72, 20, -48), "ForearmR": (54, 0, 0),
@@ -477,7 +510,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 12. slash3（18 帧）：凌空蓄力重劈（双手高举过顶 → 沉腰弓步力劈华山！）
-    _bake_clip(arm_obj, "slash3", {
+    bake("slash3", {
         1: {
             "Hips": (-4, 0, 0, (0, 0.04, -0.05)), "Spine": (-12, 0, 0), "Chest": (-14, 0, 0), "Head": (-12, 0, 0),
             "UpperArmR": (162, 0, 12), "ForearmR": (46, 0, 0),
@@ -498,7 +531,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 13. thrust（16 帧）：御剑突刺（弓步深蹲 + 右臂笔直前刺）
-    _bake_clip(arm_obj, "thrust", {
+    bake("thrust", {
         1: {
             "Hips": (8, -24, 0, (0, -0.14, 0)), "Spine": (12, -16, 0), "Chest": (10, -18, 0), "Head": (-14, 24, 0),
             "UpperArmR": (18, 0, 22), "ForearmR": (84, 0, 0),
@@ -518,7 +551,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 14. cast（16 帧）：双掌结印催动灵诀
-    _bake_clip(arm_obj, "cast", {
+    bake("cast", {
         1: {
             "Spine": (-6, 0, 0), "Chest": (-6, 0, 0),
             "UpperArmL": (32, 0, -18), "ForearmL": (78, 0, 22),
@@ -535,7 +568,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 15. cast_big（24 帧）：万剑归宗 / 九霄神雷大招（双臂擎天仰首 → 雷霆下压！）
-    _bake_clip(arm_obj, "cast_big", {
+    bake("cast_big", {
         1: {"Spine": (4, 0, 0), "UpperArmL": (42, 0, -22), "ForearmL": (64, 0, 0), "UpperArmR": (42, 0, 22), "ForearmR": (64, 0, 0)},
         9: {
             "Hips": (-4, 0, 0, (0, 0.08, 0)), "Spine": (-14, 0, 0), "Chest": (-16, 0, 0), "Head": (-26, 0, 0),
@@ -554,7 +587,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 16. blood_slash（16 帧）：血煞横扫魔斩
-    _bake_clip(arm_obj, "blood_slash", {
+    bake("blood_slash", {
         1: {
             "Hips": (8, -34, 0, (0, -0.10, 0)), "Spine": (10, -28, 0), "Chest": (10, -32, 0), "Head": (-10, 32, 0),
             "UpperArmR": (108, -24, 72), "ForearmR": (44, 0, 0),
@@ -572,7 +605,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 17. claw（14 帧）：左爪摄魂魔爪扑击
-    _bake_clip(arm_obj, "claw", {
+    bake("claw", {
         1: {
             "Hips": (10, 24, 0, (0, -0.10, 0)), "Spine": (14, 18, 0), "Chest": (12, 22, 0),
             "UpperArmL": (24, 0, -52), "ForearmL": (76, 0, 0),
@@ -589,7 +622,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 18. dodge（12 帧）：低身迅捷闪避冲刺
-    _bake_clip(arm_obj, "dodge", {
+    bake("dodge", {
         1: {
             "Hips": (22, 0, 0, (0, -0.22, 0.08)), "Spine": (26, 0, 0), "Chest": (22, 0, 0), "Head": (-30, 0, 0),
             "ThighL": (62, 0, -6), "ShinL": (-82, 0, 0), "ThighR": (-22, 0, 6), "ShinR": (-48, 0, 0),
@@ -601,7 +634,7 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 19. stagger（18 帧）：破防后仰硬直
-    _bake_clip(arm_obj, "stagger", {
+    bake("stagger", {
         1: {
             "Hips": (-10, 14, 0, (0, -0.08, -0.10)), "Spine": (-18, 12, 0), "Chest": (-22, 14, 0), "Head": (-26, 0, 0),
             "UpperArmL": (-28, 0, -56), "ForearmL": (34, 0, 0),
@@ -613,14 +646,14 @@ def _build_all_animations(arm_obj):
     }, bones)
 
     # 20. flinch（10 帧）：受击微顿
-    _bake_clip(arm_obj, "flinch", {
+    bake("flinch", {
         1: {"Spine": (2, 0, 0)},
         4: {"Spine": (-12, 6, 0), "Chest": (-14, 8, 0), "Head": (-14, 0, 0), "UpperArmL": (-14, 0, -24), "UpperArmR": (-14, 0, 24)},
         10: {"Spine": (2, 0, 0)},
     }, bones)
 
     # 21. parried（14 帧）：攻击被弹反震开
-    _bake_clip(arm_obj, "parried", {
+    bake("parried", {
         1: {
             "Hips": (-8, -16, 0, (0, -0.06, -0.10)), "Spine": (-18, -16, 0), "Chest": (-22, -18, 0), "Head": (-20, 14, 0),
             "UpperArmR": (146, 0, 56), "ForearmR": (36, 0, 0),
@@ -680,5 +713,5 @@ def rig_and_animate_character(name, part_objs, params):
     mod.use_vertex_groups = True
 
     # 6. 烘焙全部 21 套关键帧骨骼动画（NLA Tracks）
-    _build_all_animations(arm_obj)
+    _build_all_animations(arm_obj, loc_scale=params.get("hz", 1.0))
     return arm_obj, body

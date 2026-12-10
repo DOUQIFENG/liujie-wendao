@@ -6,6 +6,7 @@ signal changed
 signal message(text: String, color: Color)
 signal realm_changed
 signal path_changed
+signal settings_changed
 
 const SAVE_PATH := "user://save_slot0.json"
 const LINGEN := [
@@ -14,6 +15,14 @@ const LINGEN := [
 	{"name": "三灵根", "mult": 1.0, "weight": 50},
 	{"name": "伪灵根", "mult": 0.8, "weight": 20},
 ]
+
+const CAVE_NAMES := ["未开辟", "青石灵窟", "灵泉洞府", "聚灵仙府", "洞天福地", "太初神府"]
+const SECT_RANKS := ["红尘散修", "外门弟子", "内门精英", "真传弟子", "护法长老"]
+const CROP_DEFS := {
+	"spirit_herb": {"name": "青灵草种", "cost": 8, "grow_sec": 55.0, "herbs": 4, "cores": 0, "souls": 0, "desc": "成熟收获 灵草×4"},
+	"jade_lotus": {"name": "冰心雪莲", "cost": 22, "grow_sec": 85.0, "herbs": 8, "cores": 1, "souls": 0, "desc": "成熟收获 灵草×8 + 妖丹×1"},
+	"blood_flower": {"name": "彼岸血昙", "cost": 18, "grow_sec": 70.0, "herbs": 3, "cores": 0, "souls": 2, "desc": "成熟收获 灵草×3 + 魂晶×2"},
+}
 
 # ---- 修炼（必须装备心法并主动运功） ----
 var realm_idx := 0
@@ -35,6 +44,17 @@ var owned_treasures: Array = []
 var treasure_refine := {}  # id -> int (0..5)
 var encounters_done := 0
 
+# ---- 洞府 / 灵田 / 宗门职位 / 世界进度 ----
+var cave_level := 0          # 0..5
+var cave_array_lv := 0       # 聚灵阵 0..5
+var cave_furnace_lv := 0     # 炼丹炉 0..5
+var cave_plots: Array = []   # 4 块灵田
+var sect_rank := 0           # 0..4
+var beast_cores := 0         # 妖丹
+var beasts_slain := 0
+var secret_clears := 0
+var tribulations_cleared := 0
+
 # ---- 正魔与流派 ----
 var demonic := false
 var school := "sword"  # "sword" 剑修 | "thunder" 雷法修 | "demon" 噬魂流
@@ -48,7 +68,7 @@ var concealed := false  # 敛息
 var lingshi := 40
 var herbs := 0
 var soul_crystals := 0
-var pills := {"juqi": 0, "huiyuan": 1, "guhun": 0}
+var pills := {"juqi": 0, "huiyuan": 1, "guhun": 0, "dujie": 0}
 var lundao_points := 0
 
 # ---- 统计 / 进度 / 六界破界令 / NPC 好感 ----
@@ -62,12 +82,24 @@ const PASS_NAMES := {
 }
 var realm_passes: Array = []
 var npc_affinity: Dictionary = {}
+var discovered_pois: Dictionary = {}
+var active_bounty: Dictionary = {}
+var bounties_done := 0
+var chests_opened := 0
+var veins_mined := 0
+var events_cleared := 0
 var kills := 0
 var souls_devoured := 0
 var flags := {}
 var current_region := "qingyun"
 var pending_offline := 0.0
 var has_save := false
+
+# ---- 画面/音频设置（持久化） ----
+var graphics_quality := 1    # 0 省电流畅 | 1 均衡推荐 | 2 极清仙境
+var audio_master := 0.85
+var audio_bgm := 0.55
+var audio_sfx := 0.90
 
 var _karma_decay_acc := 0.0
 var _heart_decay_acc := 0.0
@@ -78,7 +110,13 @@ var autosave_enabled := true
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_setup_inputs()
+	_ensure_plots()
 	has_save = FileAccess.file_exists(SAVE_PATH)
+
+
+func _ensure_plots() -> void:
+	while cave_plots.size() < 4:
+		cave_plots.append({"crop": "", "progress": 0.0, "grow_sec": 60.0})
 
 
 func _process(delta: float) -> void:
@@ -97,6 +135,12 @@ func tick(delta: float) -> void:
 	var rate := cultivation_rate()
 	if rate > 0.0 and xiuwei < req:
 		xiuwei = minf(req, xiuwei + rate * delta)
+	# 洞府灵田自然生长（运功/探索皆推进，打坐运功 1.5x 催熟）
+	if cave_level > 0:
+		var grow_mult := (1.5 if meditating else 1.0) * (1.0 + 0.15 * cave_level)
+		for p in cave_plots:
+			if str(p.get("crop", "")) != "":
+				p["progress"] = minf(float(p.get("grow_sec", 60.0)), float(p.get("progress", 0.0)) + delta * grow_mult)
 	_karma_decay_acc += delta
 	if _karma_decay_acc >= 20.0:
 		_karma_decay_acc = 0.0
@@ -141,6 +185,8 @@ func xinfa_rate() -> float:
 	r *= float(xf["rate"])
 	r *= float(LINGEN[lingen]["mult"])
 	r *= region_qi_mult
+	if cave_level > 0:
+		r *= 1.0 + 0.10 * cave_level + 0.25 * cave_array_lv
 	if origin != "" and CodexData.ORIGINS.has(origin):
 		r *= float(CodexData.ORIGINS[origin]["cult_mult"])
 	if equipped_treasure != "" and CodexData.TREASURES.has(equipped_treasure):
@@ -778,44 +824,72 @@ func can_enter_region(region_id: String) -> Dictionary:
 	return {"ok": true, "reason": "", "short": "已开放"}
 
 
-## 随身炼丹（自由度扩展：随时随地利用灵草与魂晶炼制丹药）
+## 随身炼丹（自由度扩展：支持洞府丹炉双倍成丹暴击 + 渡劫护心丹）
 func craft_pill(recipe: String) -> Dictionary:
+	var double_chance := 0.12 * float(cave_furnace_lv)
+	var bonus := 1 if (double_chance > 0.0 and randf() < double_chance) else 0
+	var amt := 1 + bonus
+	var crit_txt := "【丹炉极品双成！】" if bonus > 0 else ""
+	var am := get_node_or_null("/root/AudioMgr")
 	match recipe:
 		"huiyuan":
 			if herbs < 2:
 				return {"ok": false, "msg": "灵草不足（炼制回元丹需要 灵草 ×2）"}
 			herbs -= 2
-			pills["huiyuan"] = pills.get("huiyuan", 0) + 1
-			say("丹成香溢！随身炼得【回元丹 ×1】", Color(0.55, 0.96, 0.70))
+			pills["huiyuan"] = pills.get("huiyuan", 0) + amt
+			if am and am.has_method("play_sfx"):
+				am.play_sfx("alchemy")
+			say("%s丹成香溢！炼得【回元丹 ×%d】" % [crit_txt, amt], Color(0.55, 0.96, 0.70))
 			changed.emit()
 			save_game()
-			return {"ok": true, "msg": "成功炼制【回元丹 ×1】（消耗 灵草 ×2）"}
+			return {"ok": true, "msg": "%s成功炼制【回元丹 ×%d】（消耗 灵草 ×2）" % [crit_txt, amt]}
 		"juqi":
 			if herbs < 3:
 				return {"ok": false, "msg": "灵草不足（炼制聚气丹需要 灵草 ×3）"}
 			herbs -= 3
-			pills["juqi"] = pills.get("juqi", 0) + 1
-			say("丹成光华！随身炼得【聚气丹 ×1】", Color(0.58, 0.90, 1.0))
+			pills["juqi"] = pills.get("juqi", 0) + amt
+			if am and am.has_method("play_sfx"):
+				am.play_sfx("alchemy")
+			say("%s丹成光华！炼得【聚气丹 ×%d】" % [crit_txt, amt], Color(0.58, 0.90, 1.0))
 			changed.emit()
 			save_game()
-			return {"ok": true, "msg": "成功炼制【聚气丹 ×1】（消耗 灵草 ×3）"}
+			return {"ok": true, "msg": "%s成功炼制【聚气丹 ×%d】（消耗 灵草 ×3）" % [crit_txt, amt]}
 		"guhun":
 			if herbs < 3 or lingshi < 15:
 				return {"ok": false, "msg": "材料不足（炼制固魂丹需要 灵草 ×3 + 灵石 15）"}
 			herbs -= 3
 			lingshi -= 15
-			pills["guhun"] = pills.get("guhun", 0) + 1
-			say("温魂丹成！随身炼得【固魂丹 ×1】", Color(0.75, 0.85, 1.0))
+			pills["guhun"] = pills.get("guhun", 0) + amt
+			if am and am.has_method("play_sfx"):
+				am.play_sfx("alchemy")
+			say("%s温魂丹成！炼得【固魂丹 ×%d】" % [crit_txt, amt], Color(0.75, 0.85, 1.0))
 			changed.emit()
 			save_game()
-			return {"ok": true, "msg": "成功炼制【固魂丹 ×1】（消耗 灵草 ×3 + 灵石 15）"}
+			return {"ok": true, "msg": "%s成功炼制【固魂丹 ×%d】（消耗 灵草 ×3 + 灵石 15）" % [crit_txt, amt]}
+		"dujie":
+			if herbs < 4 or (beast_cores < 1 and lingshi < 60):
+				return {"ok": false, "msg": "材料不足（炼制渡劫护心丹需 灵草 ×4 + 妖丹 ×1 或 灵石 60）"}
+			herbs -= 4
+			if beast_cores >= 1:
+				beast_cores -= 1
+			else:
+				lingshi -= 60
+			pills["dujie"] = pills.get("dujie", 0) + amt
+			if am and am.has_method("play_sfx"):
+				am.play_sfx("alchemy")
+			say("%s九霄护心丹成！炼得【渡劫护心丹 ×%d】（渡劫抗雷减伤 55%%）" % [crit_txt, amt], Color(1.0, 0.88, 0.42))
+			changed.emit()
+			save_game()
+			return {"ok": true, "msg": "%s成功炼制【渡劫护心丹 ×%d】" % [crit_txt, amt]}
 		"blood_pill":
 			if equipped_xinfa == "":
 				return {"ok": false, "msg": "尚未习得心法，贸然吞服噬魂血丹恐爆体而亡！"}
 			if soul_crystals < 2:
 				return {"ok": false, "msg": "魂晶不足（炼制噬魂血丹需要 魂晶 ×2）"}
 			soul_crystals -= 2
-			var gain := required() * 0.35
+			var gain := required() * (0.35 + 0.04 * cave_furnace_lv)
+			if am and am.has_method("play_sfx"):
+				am.play_sfx("soul_devour")
 			add_xiuwei(gain, "噬魂血丹")
 			add_karma(15)
 			heart_demon += 6.0
@@ -825,6 +899,381 @@ func craft_pill(recipe: String) -> Dictionary:
 			save_game()
 			return {"ok": true, "msg": "血焰炼丹立服！修为暴涨 +%d（业力 +15，心魔 +6）" % int(gain)}
 	return {"ok": false, "msg": "未知丹方"}
+
+
+# ============================================================
+# 洞府开辟 / 聚灵阵 / 灵田种植 / 丹炉 / 妖丹祭炼 / 宗门职位
+# ============================================================
+func cave_name() -> String:
+	return CAVE_NAMES[clampi(cave_level, 0, CAVE_NAMES.size() - 1)]
+
+
+func sect_rank_name() -> String:
+	return SECT_RANKS[clampi(sect_rank, 0, SECT_RANKS.size() - 1)]
+
+
+func cave_upgrade_cost() -> int:
+	return 60 if cave_level == 0 else (90 + cave_level * 95)
+
+
+func open_or_upgrade_cave() -> Dictionary:
+	if cave_level >= 5:
+		return {"ok": false, "msg": "洞府已臻【太初神府】圆满之境！"}
+	var cost := cave_upgrade_cost()
+	if lingshi < cost:
+		return {"ok": false, "msg": "灵石不足（需要 %d 灵石）" % cost}
+	lingshi -= cost
+	cave_level += 1
+	_ensure_plots()
+	var msg := "洞府开辟成功！【%s】落成，解锁聚灵阵、四方灵田与专属丹炉！" % cave_name() if cave_level == 1 else "洞府升阶为【%s】！修炼效率与灵田生长大幅加快！" % cave_name()
+	say(msg, Color(1.0, 0.88, 0.42))
+	var am := get_node_or_null("/root/AudioMgr")
+	if am and am.has_method("play_sfx"):
+		am.play_sfx("breakthrough")
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": msg}
+
+
+func upgrade_cave_array() -> Dictionary:
+	if cave_level <= 0:
+		return {"ok": false, "msg": "请先开辟洞府"}
+	if cave_array_lv >= 5:
+		return {"ok": false, "msg": "聚灵阵已达五阶极境（+125% 运功效率）"}
+	if cave_array_lv >= cave_level:
+		return {"ok": false, "msg": "聚灵阵阶位不能高于洞府品阶（需先升级洞府）"}
+	var cost := 55 + cave_array_lv * 65
+	if lingshi < cost:
+		return {"ok": false, "msg": "灵石不足（需要 %d 灵石）" % cost}
+	lingshi -= cost
+	cave_array_lv += 1
+	var msg := "聚灵阵升级至 %d 阶！当前心法运功效率额外 +%d%%！" % [cave_array_lv, cave_array_lv * 25]
+	say(msg, Color(0.55, 0.94, 1.0))
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": msg}
+
+
+func upgrade_cave_furnace() -> Dictionary:
+	if cave_level <= 0:
+		return {"ok": false, "msg": "请先开辟洞府"}
+	if cave_furnace_lv >= 5:
+		return {"ok": false, "msg": "炼丹炉已达五阶神鼎（60% 双倍成丹）"}
+	if cave_furnace_lv >= cave_level:
+		return {"ok": false, "msg": "丹炉阶位不能高于洞府品阶（需先升级洞府）"}
+	var cost := 50 + cave_furnace_lv * 60
+	if lingshi < cost:
+		return {"ok": false, "msg": "灵石不足（需要 %d 灵石）" % cost}
+	lingshi -= cost
+	cave_furnace_lv += 1
+	var msg := "炼丹炉升阶至 %d 阶！炼丹双倍成丹暴击率提升至 %d%%！" % [cave_furnace_lv, cave_furnace_lv * 12]
+	say(msg, Color(1.0, 0.78, 0.42))
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": msg}
+
+
+func plant_crop(idx: int, crop_id: String) -> Dictionary:
+	_ensure_plots()
+	if cave_level <= 0:
+		return {"ok": false, "msg": "请先开辟洞府再开垦灵田"}
+	if idx < 0 or idx >= cave_plots.size():
+		return {"ok": false, "msg": "灵田编号无效"}
+	if not CROP_DEFS.has(crop_id):
+		return {"ok": false, "msg": "未知灵种"}
+	var plot: Dictionary = cave_plots[idx]
+	if str(plot.get("crop", "")) != "":
+		return {"ok": false, "msg": "该灵田已有灵植生长中"}
+	var cd: Dictionary = CROP_DEFS[crop_id]
+	var cost := int(cd["cost"])
+	if lingshi < cost:
+		return {"ok": false, "msg": "灵石不足（购买灵种需要 %d 灵石）" % cost}
+	lingshi -= cost
+	cave_plots[idx] = {"crop": crop_id, "progress": 0.0, "grow_sec": float(cd["grow_sec"])}
+	say("在 %d 号灵田播下【%s】，静待灵气滋养成熟。" % [idx + 1, str(cd["name"])], Color(0.58, 0.94, 0.62))
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": "已播种【%s】" % str(cd["name"])}
+
+
+func harvest_plot(idx: int) -> Dictionary:
+	_ensure_plots()
+	if idx < 0 or idx >= cave_plots.size():
+		return {"ok": false, "msg": "灵田编号无效"}
+	var plot: Dictionary = cave_plots[idx]
+	var cid := str(plot.get("crop", ""))
+	if cid == "" or not CROP_DEFS.has(cid):
+		return {"ok": false, "msg": "该灵田尚为空地"}
+	var need := float(plot.get("grow_sec", 60.0))
+	if float(plot.get("progress", 0.0)) < need - 0.1:
+		return {"ok": false, "msg": "尚未成熟（还需约 %d 秒，打坐运功可加速催熟）" % int(ceil(need - float(plot.get("progress", 0.0))))}
+	var cd: Dictionary = CROP_DEFS[cid]
+	var h := int(cd["herbs"]) + int(cave_level >= 3)
+	var c := int(cd["cores"])
+	var s := int(cd["souls"])
+	herbs += h
+	beast_cores += c
+	soul_crystals += s
+	cave_plots[idx] = {"crop": "", "progress": 0.0, "grow_sec": 60.0}
+	var parts := ["灵草 +%d" % h]
+	if c > 0:
+		parts.append("妖丹 +%d" % c)
+	if s > 0:
+		parts.append("魂晶 +%d" % s)
+	var msg := "灵田丰收！获得 %s" % "、".join(parts)
+	say(msg, Color(0.55, 0.98, 0.68))
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": msg}
+
+
+## 用妖丹祭炼本命法宝（免除高额灵石消耗）
+func refine_treasure_with_core(id: String) -> Dictionary:
+	if not owned_treasures.has(id) or not CodexData.TREASURES.has(id):
+		return {"ok": false, "msg": "未拥有该宝器"}
+	var lv := int(treasure_refine.get(id, 0))
+	if lv >= 5:
+		return {"ok": false, "msg": "该宝器已祭炼至圆满（+5）"}
+	var need_cores := 1 + int(lv / 2)
+	if beast_cores < need_cores:
+		return {"ok": false, "msg": "妖丹不足（需妖丹 ×%d，击杀野外妖兽或种植冰心雪莲可得）" % need_cores}
+	beast_cores -= need_cores
+	treasure_refine[id] = lv + 1
+	var tr: Dictionary = CodexData.TREASURES[id]
+	var msg := "以妖丹精元祭炼 %s 升阶成功！当前 +%d，法宝灵环更加璀璨！" % [CodexData.format_item(tr), lv + 1]
+	say(msg, CodexData.tier_color(int(tr["tier"])))
+	var am := get_node_or_null("/root/AudioMgr")
+	if am and am.has_method("play_sfx"):
+		am.play_sfx("breakthrough")
+	realm_changed.emit()
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": msg}
+
+
+func promote_sect_rank() -> Dictionary:
+	if sect_rank >= SECT_RANKS.size() - 1:
+		return {"ok": false, "msg": "你已是宗门【护法长老】，位极人臣！"}
+	sect_rank += 1
+	var reward_ls := 60 + sect_rank * 55
+	lingshi += reward_ls
+	var msg := "宗门大比胜出！晋升【%s】，赐予俸禄灵石 +%d！" % [sect_rank_name(), reward_ls]
+	say(msg, Color(1.0, 0.88, 0.42))
+	var am := get_node_or_null("/root/AudioMgr")
+	if am and am.has_method("play_sfx"):
+		am.play_sfx("breakthrough")
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": msg}
+
+
+## 2400m 大世界子区域地标初探解锁（探索度 + 灵石 + 修为）
+func discover_poi(region_id: String, poi_id: String, poi_name: String) -> Dictionary:
+	var key := "%s:%s" % [region_id, poi_id]
+	if discovered_pois.has(key):
+		return {"fresh": false, "ls": 0}
+	discovered_pois[key] = true
+	var ls := 45 + realm_idx * 18
+	lingshi += ls
+	if equipped_xinfa != "":
+		add_xiuwei(required() * 0.10, "初探" + poi_name)
+	advance_bounty("explore", 1)
+	say("✦ 初探地标【%s】！灵石 +%d" % [poi_name, ls], Color(1.0, 0.88, 0.42))
+	changed.emit()
+	save_game()
+	return {"fresh": true, "ls": ls}
+
+
+func is_poi_discovered(region_id: String, poi_id: String) -> bool:
+	return discovered_pois.has("%s:%s" % [region_id, poi_id])
+
+
+func region_discovery_counts(region_id: String) -> Vector2i:
+	var d := RegionDefs.get_def(region_id)
+	var pois: Array = d.get("pois", [])
+	var found := 0
+	for p in pois:
+		if is_poi_discovered(region_id, str(p["id"])):
+			found += 1
+	return Vector2i(found, pois.size())
+
+
+## 六界悬赏榜委托系统（5 类循环任务，随时接取、跨场景进度追踪与一键领奖）
+func generate_bounties(region_id: String) -> Array:
+	var mult := 1 + realm_idx
+	var rname := str(RegionDefs.get_def(region_id).get("name", "本界"))
+	return [
+		{
+			"id": "b_beast_" + region_id, "title": "剿兽令 · 荡平妖兽", "type": "kill_beast", "region": region_id,
+			"target": 2, "progress": 0, "reward_ls": 110 * mult, "reward_cores": 2, "reward_pills": "huiyuan", "reward_gongde": 5,
+			"desc": "斩杀任意 2 只野外四足妖兽（%s及六界皆可计数）" % rname,
+		},
+		{
+			"id": "b_enemy_" + region_id, "title": "除魔令 · 荡清群邪", "type": "kill_enemy", "region": region_id,
+			"target": 3, "progress": 0, "reward_ls": 150 * mult, "reward_cores": 1, "reward_pills": "juqi", "reward_gongde": 8,
+			"desc": "击败任意 3 名野外敌对修士/魔修/妖将",
+		},
+		{
+			"id": "b_gather_" + region_id, "title": "采宝令 · 搜寻灵物", "type": "gather", "region": region_id,
+			"target": 4, "progress": 0, "reward_ls": 100 * mult, "reward_cores": 1, "reward_pills": "huiyuan", "reward_gongde": 3,
+			"desc": "采集灵草、开采灵石矿脉或开启上古宝箱共 4 次",
+		},
+		{
+			"id": "b_explore_" + region_id, "title": "探秘令 · 踏遍仙山", "type": "explore", "region": region_id,
+			"target": 2, "progress": 0, "reward_ls": 140 * mult, "reward_cores": 2, "reward_pills": "dujie", "reward_gongde": 6,
+			"desc": "初探 2400m 地标子区域、触发奇遇或参悟悟道古碑共 2 次",
+		},
+		{
+			"id": "b_boss_" + region_id, "title": "镇界令 · 讨伐巨擘", "type": "clear_boss", "region": region_id,
+			"target": 1, "progress": 0, "reward_ls": 320 * mult, "reward_cores": 3, "reward_pills": "dujie", "reward_gongde": 15,
+			"desc": "斩杀任意 1 位界域首领 Boss 或通关 1 次上古秘境试炼",
+		},
+	]
+
+
+func accept_bounty(b: Dictionary) -> Dictionary:
+	active_bounty = b.duplicate(true)
+	active_bounty["progress"] = 0
+	say("📜 已揭榜【%s】：%s" % [str(active_bounty["title"]), str(active_bounty["desc"])], Color(1.0, 0.88, 0.45))
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": "已接取悬赏【%s】！" % str(active_bounty["title"])}
+
+
+func is_bounty_complete() -> bool:
+	if active_bounty.is_empty():
+		return false
+	return int(active_bounty.get("progress", 0)) >= int(active_bounty.get("target", 1))
+
+
+func advance_bounty(btype: String, amount := 1) -> void:
+	if active_bounty.is_empty():
+		return
+	if str(active_bounty.get("type", "")) != btype:
+		return
+	var tgt := int(active_bounty.get("target", 1))
+	var cur := int(active_bounty.get("progress", 0))
+	if cur >= tgt:
+		return
+	var nxt := mini(tgt, cur + amount)
+	active_bounty["progress"] = nxt
+	if nxt >= tgt:
+		var am := get_node_or_null("/root/AudioMgr")
+		if am and am.has_method("play_sfx"):
+			am.play_sfx("breakthrough")
+		say("🎉 悬赏【%s】已达成（%d/%d）！可点击左上角【领奖】或回悬赏榜交差！" % [str(active_bounty["title"]), nxt, tgt], Color(1.0, 0.90, 0.42))
+	changed.emit()
+
+
+func claim_bounty() -> Dictionary:
+	if not is_bounty_complete():
+		return {"ok": false, "msg": "悬赏尚未达成"}
+	var title := str(active_bounty.get("title", "悬赏"))
+	var rls := int(active_bounty.get("reward_ls", 100))
+	var rco := int(active_bounty.get("reward_cores", 1))
+	var rpill := str(active_bounty.get("reward_pills", "huiyuan"))
+	var rgd := int(active_bounty.get("reward_gongde", 5))
+	var btype := str(active_bounty.get("type", ""))
+	lingshi += rls
+	beast_cores += rco
+	pills[rpill] = int(pills.get(rpill, 0)) + 2
+	gongde += rgd
+	bounties_done += 1
+	if equipped_xinfa != "":
+		add_xiuwei(required() * 0.16, "完成悬赏")
+	var extra_loot := ""
+	if btype == "clear_boss" or btype == "explore" or bounties_done % 3 == 0:
+		extra_loot = " · 额外秘宝：" + EncounterGen.grant_random_loot(current_region, "any", 1 if btype == "clear_boss" else 0)
+	active_bounty = {}
+	var am := get_node_or_null("/root/AudioMgr")
+	if am and am.has_method("play_sfx"):
+		am.play_sfx("breakthrough")
+	var msg := "悬赏【%s】圆满交差！灵石 +%d · 妖丹 +%d · 丹药 ×2%s" % [title, rls, rco, extra_loot]
+	say(msg, Color(1.0, 0.88, 0.42))
+	changed.emit()
+	save_game()
+	return {"ok": true, "msg": msg}
+
+
+## 动态问道指引：若已接悬赏则优先实时追踪悬赏进度，否则给出当前阶段最优自由目标
+func active_quest() -> Dictionary:
+	if not active_bounty.is_empty():
+		var cur := int(active_bounty.get("progress", 0))
+		var tgt := int(active_bounty.get("target", 1))
+		if cur >= tgt:
+			return {
+				"title": "📜 %s（已完成 %d/%d）" % [str(active_bounty["title"]), cur, tgt],
+				"desc": "点击右侧【领奖】按钮或返回入口悬赏榜领取丰厚赏格！",
+				"hint": "完成后可继续接取新的悬赏委托",
+				"bounty_ready": true,
+			}
+		return {
+			"title": "📜 %s（%d/%d）" % [str(active_bounty["title"]), cur, tgt],
+			"desc": str(active_bounty.get("desc", "")),
+			"hint": "按 M 开 2400m 大地图可一键自动御剑飞往目标",
+		}
+	if equipped_xinfa == "":
+		return {
+			"title": "凡尘问仙 · 寻觅心法",
+			"desc": "向老乞丐拜师、货郎淘宝、接悬赏榜或探索发光奇遇习得第一门心法",
+			"hint": "按 M 开 2400m 大地图可一键标点导航",
+		}
+	if realm_idx == 0 and stage < 3 and not is_bottleneck():
+		return {
+			"title": "引气入体 · 运功修行",
+			"desc": "按 Z 运功修炼心法，或按 V 御剑探索 2400m 五大子区域、灵矿与妖兽",
+			"hint": "入口悬赏榜可领委托 · 按 B 开辟专属洞府",
+		}
+	if is_bottleneck() and stage < 3:
+		return {
+			"title": "修为圆满 · 小境突破",
+			"desc": "按 C 打开藏经面板点击【突破】迈入下一小境",
+			"hint": "小境突破提升全属性",
+		}
+	if is_bottleneck() and stage >= 3:
+		return {
+			"title": "天劫将至 · 登台渡劫",
+			"desc": "前往法台开启【九霄天雷实景渡劫】冲破大境界！",
+			"hint": "建议在洞府炼制渡劫护心丹备用",
+		}
+	if cave_level == 0:
+		return {
+			"title": "开辟洞府 · 聚灵种药",
+			"desc": "按 B 开辟专属洞府，布置聚灵阵与四方灵田",
+			"hint": "洞府可大幅提高运功效率与成丹率",
+		}
+	if secret_clears == 0:
+		return {
+			"title": "上古秘境 · 三波试炼",
+			"desc": "按 M 打开 2400m 大地图寻觅【上古秘境阵】与五大子区域，赢取破界令",
+			"hint": "也可挑战宗门长老参与宗门晋升大比",
+		}
+	if not has_pass("yaojie_pass") and realm_idx < 1:
+		return {
+			"title": "破界远游 · 登临云海",
+			"desc": "按 T 升空进入六界云海，凭境界或破界令牌闯荡妖/冥/魔/仙/神界",
+			"hint": "击杀 Boss / 秘境试炼 / 悬赏 / NPC 结缘可得破界令牌",
+		}
+	return {
+		"title": "问道六界 · 证道太初",
+		"desc": "已探地标 %d · 悬赏 %d · 秘境 %d · 斩妖 %d" % [discovered_pois.size(), bounties_done, secret_clears, beasts_slain],
+		"hint": "按 M 打开 2400m 大地图一键自动御剑飞往任意子区域",
+	}
+
+
+func apply_settings() -> void:
+	match graphics_quality:
+		0:
+			Engine.max_fps = 30
+		1:
+			Engine.max_fps = 60
+		_:
+			Engine.max_fps = 0
+	var am := get_node_or_null("/root/AudioMgr")
+	if am and am.has_method("set_volumes"):
+		am.set_volumes(audio_master, audio_bgm, audio_sfx)
+	settings_changed.emit()
+	changed.emit()
 
 
 # ============================================================
@@ -845,8 +1294,24 @@ func new_game() -> void:
 	owned_treasures = []
 	treasure_refine = {}
 	encounters_done = 0
+	cave_level = 0
+	cave_array_lv = 0
+	cave_furnace_lv = 0
+	cave_plots = []
+	_ensure_plots()
+	sect_rank = 0
+	beast_cores = 0
+	beasts_slain = 0
+	secret_clears = 0
+	tribulations_cleared = 0
 	realm_passes = []
 	npc_affinity = {}
+	discovered_pois = {}
+	active_bounty = {}
+	bounties_done = 0
+	chests_opened = 0
+	veins_mined = 0
+	events_cleared = 0
 	demonic = false
 	school = "sword"
 	karma = 0
@@ -857,7 +1322,7 @@ func new_game() -> void:
 	lingshi = 40
 	herbs = 0
 	soul_crystals = 0
-	pills = {"juqi": 0, "huiyuan": 1, "guhun": 0}
+	pills = {"juqi": 0, "huiyuan": 1, "guhun": 0, "dujie": 0}
 	lundao_points = 0
 	kills = 0
 	souls_devoured = 0
@@ -882,18 +1347,26 @@ func _roll_lingen() -> int:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": 5, "realm_idx": realm_idx, "stage": stage, "xiuwei": xiuwei, "lingen": lingen,
+		"version": 6, "realm_idx": realm_idx, "stage": stage, "xiuwei": xiuwei, "lingen": lingen,
 		"origin": origin, "destiny_tags": destiny_tags,
 		"equipped_xinfa": equipped_xinfa, "owned_xinfas": owned_xinfas,
 		"equipped_gongfa": equipped_gongfa, "owned_gongfas": owned_gongfas,
 		"equipped_treasure": equipped_treasure, "owned_treasures": owned_treasures,
 		"treasure_refine": treasure_refine, "encounters_done": encounters_done,
+		"cave_level": cave_level, "cave_array_lv": cave_array_lv, "cave_furnace_lv": cave_furnace_lv,
+		"cave_plots": cave_plots, "sect_rank": sect_rank, "beast_cores": beast_cores,
+		"beasts_slain": beasts_slain, "secret_clears": secret_clears, "tribulations_cleared": tribulations_cleared,
 		"realm_passes": realm_passes, "npc_affinity": npc_affinity,
+		"discovered_pois": discovered_pois, "active_bounty": active_bounty,
+		"bounties_done": bounties_done, "chests_opened": chests_opened,
+		"veins_mined": veins_mined, "events_cleared": events_cleared,
 		"demonic": demonic, "school": school, "karma": karma, "gongde": gongde, "heart_demon": heart_demon,
 		"soul_injury_until": soul_injury_until, "lingshi": lingshi, "herbs": herbs,
 		"soul_crystals": soul_crystals, "pills": pills, "lundao_points": lundao_points,
 		"kills": kills, "souls_devoured": souls_devoured, "flags": flags,
 		"current_region": current_region, "meditating": meditating,
+		"graphics_quality": graphics_quality, "audio_master": audio_master,
+		"audio_bgm": audio_bgm, "audio_sfx": audio_sfx,
 		"saved_at": Time.get_unix_time_from_system(),
 	}
 
@@ -915,8 +1388,24 @@ func from_dict(d: Dictionary) -> void:
 	owned_treasures = Array(d.get("owned_treasures", []))
 	treasure_refine = d.get("treasure_refine", {})
 	encounters_done = int(d.get("encounters_done", 0))
+	cave_level = int(d.get("cave_level", 0))
+	cave_array_lv = int(d.get("cave_array_lv", 0))
+	cave_furnace_lv = int(d.get("cave_furnace_lv", 0))
+	cave_plots = Array(d.get("cave_plots", []))
+	_ensure_plots()
+	sect_rank = int(d.get("sect_rank", 0))
+	beast_cores = int(d.get("beast_cores", 0))
+	beasts_slain = int(d.get("beasts_slain", 0))
+	secret_clears = int(d.get("secret_clears", 0))
+	tribulations_cleared = int(d.get("tribulations_cleared", 0))
 	realm_passes = Array(d.get("realm_passes", []))
 	npc_affinity = d.get("npc_affinity", {})
+	discovered_pois = d.get("discovered_pois", {})
+	active_bounty = d.get("active_bounty", {})
+	bounties_done = int(d.get("bounties_done", 0))
+	chests_opened = int(d.get("chests_opened", 0))
+	veins_mined = int(d.get("veins_mined", 0))
+	events_cleared = int(d.get("events_cleared", 0))
 	demonic = bool(d.get("demonic", false))
 	school = str(d.get("school", "sword"))
 	karma = int(d.get("karma", 0))
@@ -927,23 +1416,32 @@ func from_dict(d: Dictionary) -> void:
 	herbs = int(d.get("herbs", 0))
 	soul_crystals = int(d.get("soul_crystals", 0))
 	pills = d.get("pills", pills)
-	for k in pills.keys():
-		pills[k] = int(pills[k])
+	for k in ["juqi", "huiyuan", "guhun", "dujie"]:
+		pills[k] = int(pills.get(k, 0))
 	lundao_points = int(d.get("lundao_points", 0))
 	kills = int(d.get("kills", 0))
 	souls_devoured = int(d.get("souls_devoured", 0))
 	flags = d.get("flags", {})
 	current_region = str(d.get("current_region", "qingyun"))
+	graphics_quality = clampi(int(d.get("graphics_quality", 1)), 0, 2)
+	audio_master = clampf(float(d.get("audio_master", 0.85)), 0.0, 1.0)
+	audio_bgm = clampf(float(d.get("audio_bgm", 0.55)), 0.0, 1.0)
+	audio_sfx = clampf(float(d.get("audio_sfx", 0.90)), 0.0, 1.0)
 	var was_med := bool(d.get("meditating", false))
 	meditating = false
-	# 离线闭关收益：仅当离线前正在运功打坐且装备了心法才生效！
+	# 离线闭关收益：仅当离线前正在运功打坐且装备了心法才生效！灵田同步离线推进
 	var saved_at := float(d.get("saved_at", Time.get_unix_time_from_system()))
 	var elapsed := clampf(Time.get_unix_time_from_system() - saved_at, 0.0, RealmData.OFFLINE_CAP_SEC)
+	if cave_level > 0 and elapsed > 1.0:
+		for p in cave_plots:
+			if str(p.get("crop", "")) != "":
+				p["progress"] = minf(float(p.get("grow_sec", 60.0)), float(p.get("progress", 0.0)) + elapsed)
 	pending_offline = 0.0
 	if was_med and equipped_xinfa != "" and elapsed > 60.0:
 		var before := xiuwei
 		xiuwei = minf(required(), xiuwei + xinfa_rate() * elapsed * 0.45)
 		pending_offline = xiuwei - before
+	apply_settings()
 
 
 func save_game() -> void:
@@ -981,6 +1479,7 @@ func _setup_inputs() -> void:
 		"skill_1": [KEY_Q, KEY_1], "skill_2": [KEY_E, KEY_2], "skill_3": [KEY_R, KEY_3],
 		"interact": [KEY_F], "lock_on": [KEY_TAB], "ascend": [KEY_T], "fly": [KEY_V],
 		"panel": [KEY_C], "potion": [KEY_H], "meditate": [KEY_Z], "menu": [KEY_ESCAPE],
+		"world_map": [KEY_M], "cave": [KEY_B],
 	}
 	var mouse := {"attack": MOUSE_BUTTON_LEFT, "block": MOUSE_BUTTON_RIGHT, "lock_on": MOUSE_BUTTON_MIDDLE}
 	for action in keys:

@@ -9,9 +9,9 @@ extends RefCounted
 ## 6. cloud_palace       上清仙宫：九重云海之上的多层汉白玉仙山云台与环绕浮空仙岛（脚下纯白金云海，零水零桥）
 ## 7. cosmic_sanctuary   太初神墟：深空星海中的宏伟碎裂星辰神殿高原（无水面、无桥，反重力浮石环绕）
 
-const SIZE := 1280.0
-const STEP := 8.0
-const HALF := 580.0
+const SIZE := 2400.0
+const STEP := 12.0
+const HALF := 1120.0
 const WATER_LEVEL := 0.2
 
 var def: Dictionary
@@ -25,16 +25,16 @@ func _init(d: Dictionary) -> void:
 	def = d
 	style = str(d.get("terrain_style", "mountain_sect"))
 	noise.seed = int(d.get("seed", 1))
-	noise.frequency = 0.0038
+	noise.frequency = 0.0028
 	noise.fractal_octaves = 3
 	detail.seed = int(d.get("seed", 1)) + 11
-	detail.frequency = 0.022
+	detail.frequency = 0.018
 	tint.seed = int(d.get("seed", 1)) + 29
-	tint.frequency = 0.012
+	tint.frequency = 0.010
 
 
 func canyon_center_x(z: float) -> float:
-	return sin(z * 0.0095) * 58.0
+	return sin(z * 0.0095) * 58.0 + sin(z * 0.0032) * 85.0 * smoothstep(220.0, 620.0, absf(z))
 
 
 func river_center_x(z: float) -> float:
@@ -50,7 +50,7 @@ func _island_mound(x: float, z: float, base_floor: float, extra_noise: float) ->
 	for isl in def.get("islands", []):
 		var d := p.distance_to(isl["pos"])
 		var r: float = float(isl["r"])
-		var edge: float = float(isl.get("edge", 20.0))
+		var edge: float = float(isl.get("edge", 24.0))
 		var ih: float = float(isl["h"])
 		var w := 1.0 - smoothstep(r, r + edge, d)
 		if w > 0.001:
@@ -69,59 +69,60 @@ func height(x: float, z: float) -> float:
 
 	match style:
 		"mountain_sect":
-			# 青云山门：南麓山村(3m) → 三重阶梯登仙山岳(38m) → 北麓更高远峰，西侧耸立剑崖
+			# 青云山门 (2400m)：南麓山村(3m) → 三重阶梯登仙山岳(38m) → 东西岭剑冢/丹谷 + 北麓太虚群峰
 			var climb := clampf((210.0 - z) / 420.0, 0.0, 1.0)
 			var steps := floorf(climb * 3.0) * 11.0 + smoothstep(0.58, 0.96, fmod(climb * 3.0, 1.0)) * 11.0
-			var outer_north := smoothstep(-240.0, -480.0, z) * 26.0
-			var west_ridge := smoothstep(-60.0, -240.0, x) * smoothstep(180.0, -80.0, z) * 18.0
-			h = 3.0 + steps + outer_north + west_ridge + n1 * 6.5 + n2 * 1.0
+			var outer_north := smoothstep(-280.0, -780.0, z) * 28.0
+			var west_ridge := smoothstep(-60.0, -320.0, x) * smoothstep(240.0, -180.0, z) * 18.0
+			var east_valley := smoothstep(260.0, 620.0, x) * 12.0 * (0.5 + 0.5 * sin(z * 0.006))
+			h = 3.0 + steps + outer_north + west_ridge + east_valley + n1 * 8.5 + n2 * 1.2
 		"slot_canyon":
-			# 落霞大峡谷：纯干涸丹霞一线天！左右 ±32m 立刻拔地而起 56m 垂直层状红岩绝壁，零水零桥
+			# 落霞大峡谷 (2400m)：纯干涸丹霞一线天！左右垂直层状红岩绝壁贯通 2400m + 多处深谷盆地，零水零桥
 			var cx := canyon_center_x(z)
 			var dc := absf(x - cx)
 			var amphitheater := 1.0 - smoothstep(35.0, 95.0, Vector2(x, z + 130.0).length())
-			var outer_basin := 1.0 - smoothstep(45.0, 120.0, Vector2(x - 10.0, z + 340.0).length())
-			var eff_dc := maxf(0.0, dc - maxf(amphitheater * 38.0, outer_basin * 48.0))
+			var outer_basin := 1.0 - smoothstep(45.0, 130.0, Vector2(x - 10.0, z + 340.0).length())
+			var deep_basin := 1.0 - smoothstep(60.0, 175.0, Vector2(x - canyon_center_x(-700.0), z + 700.0).length())
+			var south_camp := 1.0 - smoothstep(55.0, 160.0, Vector2(x - canyon_center_x(560.0), z - 560.0).length())
+			var eff_dc := maxf(0.0, dc - maxf(maxf(amphitheater * 38.0, outer_basin * 48.0), maxf(deep_basin * 62.0, south_camp * 56.0)))
 			var wall_t := smoothstep(26.0, 72.0, eff_dc)
 			var strata := floorf(wall_t * 4.0) / 4.0 * 0.36 + wall_t * 0.64
-			var gorge_floor := 4.2 + clampf((220.0 - z) / 560.0, 0.0, 1.0) * 12.0 + n1 * 2.8 + n2 * 0.95
-			h = gorge_floor + strata * (56.0 + absf(n1) * 22.0)
+			var gorge_floor := 4.2 + clampf((220.0 - z) / 860.0, 0.0, 1.0) * 16.0 + n1 * 3.2 + n2 * 0.95
+			h = gorge_floor + strata * (58.0 + absf(n1) * 24.0)
 		"primordial_forest":
-			# 万妖青丘：100% 陆地幽深原始森林！广袤苔藓丘陵 + 菌林浅谷 + 中央古树灵丘（零湖零桥）
-			var hills := 9.0 + sin(x * 0.011) * cos(z * 0.010) * 11.5 + n1 * 15.0 + n2 * 1.8
+			# 万妖青丘 (2400m)：100% 陆地幽深原始森林！广袤苔藓丘陵 + 菌林浅谷 + 巨树灵丘 + 四方妖族领地
+			var hills := 9.0 + sin(x * 0.0085) * cos(z * 0.008) * 13.5 + n1 * 17.0 + n2 * 1.8
 			var center_knoll := (1.0 - smoothstep(28.0, 125.0, Vector2(x, z + 20.0).length())) * 18.0
-			var north_ridge := smoothstep(-100.0, -380.0, z) * 24.0
+			var north_ridge := smoothstep(-140.0, -720.0, z) * 28.0
 			h = maxf(3.2, hills + center_knoll + north_ridge)
 		"styx_divide":
-			# 幽冥渡口（唯一大江+奈何桥地貌）：西岸低缓码头，东岸高耸彼岸花断崖，中央 75m 忘川大江纵贯 1200m
+			# 幽冥渡口 (2400m 唯一大江+奈何桥地貌)：忘川大江纵贯 2400m，西岸鬼市平川，东岸层叠彼岸花断崖
 			var rx := river_center_x(z)
 			var dx := x - rx
-			var east_cliff := smoothstep(32.0, 220.0, dx) * 22.0
-			var west_plain := 3.8 + smoothstep(-130.0, -360.0, dx) * 18.0
-			h = west_plain + east_cliff + n1 * 5.2 + n2 * 0.95
+			var east_cliff := smoothstep(32.0, 260.0, dx) * 24.0
+			var west_plain := 3.8 + smoothstep(-180.0, -680.0, dx) * 22.0
+			h = west_plain + east_cliff + n1 * 6.4 + n2 * 1.0
 			var rv: Dictionary = def.get("river", {})
 			var rw: float = float(rv.get("w", 40.0))
 			var rd: float = float(rv.get("depth", 7.0))
 			var wt := 1.0 - smoothstep(rw * 0.52, rw, absf(dx))
 			h = lerpf(h, -rd, wt)
 		"volcanic_fortress":
-			# 九幽魔域：100% 实心焦黑火山玄岩地貌！三级黑曜要塞高台一路攀升至火山魔殿与外围火山群（零熔岩海、零桥）
+			# 九幽魔域 (2400m)：100% 实心焦黑火山玄岩！黑曜要塞高台攀升至北极魔帝殿 + 东西火山群与熔岩盆地
 			var climb_m := clampf((220.0 - z) / 440.0, 0.0, 1.0)
 			var tier_h := floorf(climb_m * 3.0) * 11.5 + smoothstep(0.62, 0.96, fmod(climb_m * 3.0, 1.0)) * 11.5
-			var outer_volc := smoothstep(-250.0, -480.0, z) * 24.0
+			var outer_volc := smoothstep(-280.0, -820.0, z) * 28.0
 			var crags := absf(n1) * 18.0 + absf(n2) * 2.4
-			# 左右两侧锯齿火山脊夹峙中路魔城大道
-			var flank_ridge := smoothstep(56.0, 220.0, absf(x)) * 28.0
+			var flank_ridge := smoothstep(64.0, 320.0, absf(x)) * 28.0
 			h = 5.5 + tier_h + outer_volc + crags + flank_ridge
-			# 火山口洼坑（局部凹陷火山坑，绝非整张海平面）
 			for cr in def.get("craters", []):
 				var cd := p.distance_to(cr["pos"])
 				var cr_r: float = float(cr["r"])
-				var rim_w := exp(-pow((cd - cr_r) / 11.0, 2.0)) * 7.5
+				var rim_w := exp(-pow((cd - cr_r) / 12.0, 2.0)) * 8.0
 				var pit_w := 1.0 - smoothstep(cr_r * 0.35, cr_r * 0.95, cd)
 				h += rim_w - pit_w * 9.5
 		"cloud_palace":
-			# 上清仙宫：窄峻白玉仙山云脊耸立于 2400m 白金云海之上，四周环绕多座可御剑飞临的浮空仙岛！
+			# 上清仙宫 (2400m)：白玉仙山云脊耸立于 4400m 白金云海之上，四周环绕多圈可御剑飞临的浮空仙岛群！
 			var cloud_floor := -22.0
 			var spine_dx := absf(x)
 			var spine_w := 1.0 - smoothstep(32.0, 58.0, spine_dx)
@@ -132,18 +133,19 @@ func height(x: float, z: float) -> float:
 			h = maxf(main_mountain, _island_mound(x, z, cloud_floor, n1 * 1.4 + n2 * 0.4))
 			add_rim = false
 		"cosmic_sanctuary":
-			# 太初神墟：深空星海(-48m无底虚空)中的宏伟破碎神界大陆高原（零水零桥，四周悬崖直落星渊，空中悬浮巨石环绕）
+			# 太初神墟 (2400m)：深空星海(-48m无底虚空)中的中央碎裂神陆 + 外环多座星渊悬浮神殿群岛！
 			var void_abyss := -48.0
 			var cont_r := Vector2(x * 0.92, z * 0.88).length()
 			var jagged_edge := 340.0 + n1 * 56.0 + sin(atan2(z, x) * 5.0) * 34.0
 			var on_cont := 1.0 - smoothstep(jagged_edge - 34.0, jagged_edge + 14.0, cont_r)
 			var spiral_climb := clampf((220.0 - z) / 480.0, 0.0, 1.0) * 28.0
 			var plateau := 10.0 + spiral_climb + n1 * 7.0 + n2 * 1.5
-			h = lerpf(void_abyss, plateau, on_cont)
+			var main_cont := lerpf(void_abyss, plateau, on_cont)
+			h = maxf(main_cont, _island_mound(x, z, void_abyss, n1 * 4.0 + n2 * 1.1))
 			add_rim = false
 
 	if add_rim:
-		var rim := pow(smoothstep(0.78, 1.02, r_norm), 1.65) * 76.0
+		var rim := pow(smoothstep(0.82, 1.02, r_norm), 1.7) * 92.0
 		rim *= 0.78 + 0.44 * (noise.get_noise_2d(x * 1.5 + 100.0, z * 1.5) * 0.5 + 0.5)
 		h += rim
 
@@ -156,7 +158,7 @@ func height(x: float, z: float) -> float:
 	for f in def.get("flats", []):
 		var d := p.distance_to(f["pos"])
 		var fr: float = float(f["r"])
-		var blend: float = float(f.get("blend", 12.0))
+		var blend: float = float(f.get("blend", 14.0))
 		var w := 1.0 - smoothstep(fr, fr + blend, d)
 		h = lerpf(h, float(f["h"]), w)
 	return h

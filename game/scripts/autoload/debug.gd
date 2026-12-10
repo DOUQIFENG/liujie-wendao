@@ -53,6 +53,10 @@ func _ready() -> void:
 		GameState.lingshi = int(args["lingshi"])
 	if args.has("xinfa"):
 		GameState.learn_xinfa(str(args["xinfa"]), true)
+	if args.has("treasure"):
+		GameState.obtain_treasure(str(args["treasure"]), true)
+		if args.has("refine"):
+			GameState.treasure_refine[str(args["treasure"])] = clampi(int(args["refine"]), 0, 5)
 	if args.has("scene"):
 		var map := {"title": "res://scenes/title.tscn", "region": "res://scenes/region.tscn", "cloud": "res://scenes/cloud_sea.tscn"}
 		var path: String = map.get(args["scene"], "")
@@ -155,6 +159,95 @@ func on_region_ready(r: Node) -> void:
 				p3.global_position = r.altar_pos + Vector3(0, 0.5, 6)
 			r._start_trial()
 			p3.brain = _bot()
+		"tribulation":
+			if GameState.equipped_xinfa == "":
+				GameState.learn_xinfa("qinglian_jiandian", true)
+			if GameState.equipped_treasure == "":
+				GameState.obtain_treasure("taibai_sword", true)
+				GameState.treasure_refine["taibai_sword"] = 4
+			GameState.stage = 3
+			GameState.xiuwei = GameState.required()
+			GameState.herbs = 12
+			GameState.pills["dujie"] = 3
+			var pt: Fighter = r.player
+			pt.stage = 3
+			pt.setup_stats(GameState.player_stats())
+			pt.apply_treasure_visuals()
+			if r.altar_pos != Vector3.INF:
+				pt.global_position = r.altar_pos + Vector3(0, 0.4, 3.2)
+			pt.face_dir(Vector3(0, 0, 1), true)
+			r.rig.snap_behind(pt)
+			r._start_lightning_tribulation()
+			r._trib_t = 0.25
+			# 在截图瞬间追加一道天雷和红圈预警，确保实景渡劫画面震撼饱满
+			get_tree().create_timer(maxf(0.5, shot_delay - 0.18)).timeout.connect(func():
+				if is_instance_valid(r) and is_instance_valid(pt):
+					Fx.warning_circle(pt.global_position, 3.4, 1.0, Color(0.68, 0.90, 1.0))
+					Fx.lightning_bolt(pt.global_position + Vector3(0.4, 0, -0.3), Color(0.75, 0.92, 1.0), 0.7))
+		"world_map":
+			if GameState.equipped_xinfa == "":
+				GameState.learn_xinfa("qingyun_yinqi", true)
+			if r.secret_realm_pos.length_squared() > 1.0:
+				r.set_waypoint(r.secret_realm_pos, "上古秘境")
+			r.open_world_map()
+		"cave":
+			if GameState.equipped_xinfa == "":
+				GameState.learn_xinfa("qinglian_jiandian", true)
+			if GameState.equipped_treasure == "":
+				GameState.obtain_treasure("taibai_sword", true)
+				GameState.treasure_refine["taibai_sword"] = 3
+			GameState.lingshi = max(GameState.lingshi, 860)
+			GameState.herbs = max(GameState.herbs, 14)
+			GameState.beast_cores = max(GameState.beast_cores, 6)
+			GameState.pills["dujie"] = max(int(GameState.pills.get("dujie", 0)), 2)
+			GameState.cave_level = 2
+			GameState.cave_array_lv = 2
+			GameState.cave_furnace_lv = 2
+			GameState.plant_crop(0, "spirit_herb")
+			GameState.plant_crop(1, "jade_lotus")
+			GameState.plant_crop(2, "blood_flower")
+			GameState.cave_plots[0]["progress"] = float(GameState.cave_plots[0]["grow_sec"])
+			GameState.cave_plots[1]["progress"] = float(GameState.cave_plots[1]["grow_sec"]) * 0.68
+			GameState.cave_plots[2]["progress"] = float(GameState.cave_plots[2]["grow_sec"]) * 0.35
+			r.open_cave_panel()
+		"beast":
+			if GameState.equipped_xinfa == "":
+				GameState.learn_xinfa("qinglian_jiandian", true)
+			if GameState.equipped_treasure == "":
+				GameState.obtain_treasure("taibai_sword", true)
+				GameState.treasure_refine["taibai_sword"] = 4
+			var pb: Fighter = r.player
+			pb.setup_stats(GameState.player_stats())
+			pb.setup_stats({"hp": pb.max_hp * 4.0, "qi": pb.max_qi, "atk": pb.atk * 1.4, "def": pb.def})
+			pb.apply_treasure_visuals()
+			var target_beast: Fighter = null
+			for e_node in r.enemies:
+				if is_instance_valid(e_node) and bool(e_node.get_meta("is_beast", false)):
+					target_beast = e_node
+					break
+			if target_beast != null:
+				var bp := target_beast.global_position
+				pb.global_position = Vector3(bp.x - 4.5, r.ground_y(bp.x - 4.5, bp.z + 4.5) + 0.4, bp.z + 4.5)
+				pb.face_dir(bp - pb.global_position, true)
+				target_beast.face_dir(pb.global_position - bp, true)
+				pb.target = target_beast
+				pb.brain = _bot()
+				r.rig.snap_behind(pb)
+		"sword_tomb":
+			if GameState.equipped_xinfa == "":
+				GameState.learn_xinfa("qinglian_jiandian", true)
+			if GameState.equipped_treasure == "":
+				GameState.obtain_treasure("taibai_sword", true)
+				GameState.treasure_refine["taibai_sword"] = 4
+			var pst: Fighter = r.player
+			pst.apply_treasure_visuals()
+			var tomb_pos := Vector3(-580.0, r.ground_y(-580.0, -210.0), -210.0)
+			pst.global_position = Vector3(tomb_pos.x, r.ground_y(tomb_pos.x, tomb_pos.z + 22.0) + 0.4, tomb_pos.z + 22.0)
+			pst.face_dir(Vector3(0, 0, -1), true)
+			r.rig.snap_behind(pst)
+			WorldContent.tick_poi_discovery(r)
+		"bounty":
+			r.open_bounty_board()
 		"meditate":
 			if GameState.equipped_xinfa == "":
 				GameState.learn_xinfa("tuna_canpian", true)

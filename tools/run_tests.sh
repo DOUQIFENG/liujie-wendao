@@ -46,6 +46,12 @@ smoke "论道切磋" --scene=region --region=qingyun --newgame --scenario=spar -
 smoke "心境试炼(天雷渡劫)" --scene=region --region=qingyun --newgame --scenario=trial --quit-after=30
 smoke "落霞谷战斗(正道)" --scene=region --region=luoxia --newgame --scenario=fight --quit-after=36
 smoke "落霞谷战斗(魔修摄魂)" --scene=region --region=luoxia --newgame --scenario=demon --quit-after=36
+smoke "交互大地图(2400m)" --scene=region --region=qingyun --newgame --scenario=world_map --quit-after=4
+smoke "专属洞府灵田" --scene=region --region=qingyun --newgame --scenario=cave --quit-after=4
+smoke "九霄天雷实景渡劫" --scene=region --region=qingyun --newgame --scenario=tribulation --quit-after=6
+smoke "野外妖兽与本命法宝光环" --scene=region --region=yaojie --newgame --scenario=beast --quit-after=6
+smoke "2400m外环万剑古冢聚落" --scene=region --region=qingyun --newgame --scenario=sword_tomb --quit-after=5
+smoke "六界悬赏榜委托" --scene=region --region=qingyun --newgame --scenario=bounty --quit-after=4
 
 if [ $FAIL -eq 0 ]; then echo "ALL GREEN"; else echo "SOME CHECKS FAILED"; fi
 exit $FAIL

@@ -63,6 +63,9 @@ func _ready() -> void:
 	touch.mode = "cloud"
 	add_child(touch)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if TouchControls.enabled else Input.MOUSE_MODE_CAPTURED
+	var am := get_node_or_null("/root/AudioMgr")
+	if am and am.has_method("set_region_bgm"):
+		am.set_region_bgm("cloud_sea", false)
 	Debug.on_cloud_sea_ready(self)
 
 

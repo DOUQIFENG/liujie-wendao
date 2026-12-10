@@ -91,6 +91,23 @@ static func _fallback(model_name: String) -> Node3D:
 			return _humanoid(Color(0.95, 0.96, 0.98), Color(0.45, 0.7, 0.9), Color(0.08, 0.08, 0.1))
 		"demon_cultivator":
 			return _humanoid(Color(0.12, 0.1, 0.12), Color(0.6, 0.1, 0.15), Color(0.3, 0.05, 0.08))
+		"elder_sage":
+			return _humanoid(Color(0.82, 0.78, 0.68), Color(0.66, 0.56, 0.34), Color(0.92, 0.92, 0.95))
+		"fairy_maiden":
+			return _humanoid(Color(0.96, 0.88, 0.94), Color(0.42, 0.84, 0.86), Color(0.08, 0.07, 0.12))
+		"fox_demon":
+			return _humanoid(Color(0.86, 0.24, 0.30), Color(0.98, 0.84, 0.44), Color(0.94, 0.42, 0.18))
+		"boss_warlord":
+			var bw := _humanoid(Color(0.14, 0.12, 0.18), Color(0.82, 0.26, 0.20), Color(0.06, 0.06, 0.08))
+			bw.scale = Vector3.ONE * 1.18
+			return bw
+		"spirit_beast":
+			var sb := Node3D.new()
+			var body := BoxMesh.new(); body.size = Vector3(0.65, 0.55, 1.35)
+			sb.add_child(_mi(body, Color(0.28, 0.34, 0.42), Vector3(0, 0.68, 0)))
+			var head := SphereMesh.new(); head.radius = 0.28; head.height = 0.5
+			sb.add_child(_mi(head, Color(0.36, 0.42, 0.52), Vector3(0, 0.88, 0.72)))
+			return sb
 		"flying_sword", "demon_blade":
 			var n := Node3D.new()
 			var b := BoxMesh.new(); b.size = Vector3(0.05, 1.0, 0.012)
