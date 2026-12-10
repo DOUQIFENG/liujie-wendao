@@ -1,0 +1,42 @@
+#!/bin/bash
+# 《六界问道》自动化测试：脚本加载检查 + 单元/集成测试 + 各场景冒烟测试（AI 托管玩家）
+# 用法：GODOT=/path/to/godot ./tools/run_tests.sh
+set -u
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GODOT="${GODOT:-$HOME/tools/godot}"
+cd "$ROOT/game"
+FAIL=0
+
+echo "== 导入资源"
+timeout 300 "$GODOT" --headless --path . --import >/dev/null 2>&1
+
+check_log() { # $1 = name, stdin = log
+  local log; log=$(cat)
+  if echo "$log" | grep -q "SCRIPT ERROR"; then
+    echo "  ✗ $1"; echo "$log" | grep -A3 "SCRIPT ERROR" | head -20; FAIL=1
+  else
+    echo "  ✓ $1"
+  fi
+  echo "$log" | grep -E "^T=|SCENARIO|TESTS" | tail -${TAIL:-2} | sed 's/^/    /'
+}
+
+echo "== 脚本加载检查"
+timeout 60 "$GODOT" --headless --path . res://tests/check_scripts.tscn 2>&1 | check_log "check_scripts"
+
+echo "== 单元 / 集成测试"
+OUT=$(timeout 300 "$GODOT" --headless --path . res://tests/test_runner.tscn 2>&1)
+echo "$OUT" | check_log "test_runner"
+echo "$OUT" | grep -q "TESTS PASSED" || FAIL=1
+
+echo "== 场景冒烟测试"
+smoke() { local name=$1; shift; timeout 120 "$GODOT" --headless --path . -- "$@" 2>&1 | check_log "$name"; }
+smoke "标题" --scene=title --quit-after=3
+smoke "云海" --scene=cloud --quit-after=4
+smoke "青云山门" --scene=region --region=qingyun --newgame --quit-after=5
+smoke "论道切磋" --scene=region --region=qingyun --newgame --scenario=spar --quit-after=30
+smoke "心境试炼" --scene=region --region=qingyun --newgame --scenario=trial --quit-after=40
+smoke "落霞谷战斗(正道)" --scene=region --region=luoxia --newgame --scenario=fight --quit-after=40
+smoke "落霞谷战斗(魔修摄魂)" --scene=region --region=luoxia --newgame --scenario=demon --quit-after=40
+
+if [ $FAIL -eq 0 ]; then echo "ALL GREEN"; else echo "SOME CHECKS FAILED"; fi
+exit $FAIL

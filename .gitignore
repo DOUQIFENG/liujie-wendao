@@ -1,0 +1,12 @@
+# Godot
+game/.godot/
+game/export/
+*.import.tmp
+# Blender
+*.blend1
+*.blend@
+# OS
+.DS_Store
+__pycache__/
+# Build output
+build/
