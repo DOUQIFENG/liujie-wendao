@@ -51,7 +51,17 @@ var soul_crystals := 0
 var pills := {"juqi": 0, "huiyuan": 1, "guhun": 0}
 var lundao_points := 0
 
-# ---- 统计 / 进度 ----
+# ---- 统计 / 进度 / 六界破界令 / NPC 好感 ----
+const PASS_NAMES := {
+	"luoxia_pass": "落霞通行令",
+	"yaojie_pass": "青丘妖界符",
+	"mingjie_pass": "幽冥引魂牌",
+	"mojie_pass": "九幽魔令",
+	"xianjie_pass": "飞升接引玉符",
+	"shenjie_key": "太初神匙",
+}
+var realm_passes: Array = []
+var npc_affinity: Dictionary = {}
 var kills := 0
 var souls_devoured := 0
 var flags := {}
@@ -666,6 +676,158 @@ func say(text: String, color := Color.WHITE) -> void:
 
 
 # ============================================================
+# 六界破界限制 / 通行令牌 / NPC 羁绊 / 随身炼丹
+# ============================================================
+func has_pass(pass_id: String) -> bool:
+	return realm_passes.has(pass_id)
+
+
+func pass_name(pass_id: String) -> String:
+	return str(PASS_NAMES.get(pass_id, pass_id))
+
+
+func grant_pass(pass_id: String) -> bool:
+	if not PASS_NAMES.has(pass_id):
+		return false
+	if realm_passes.has(pass_id):
+		lingshi += 40
+		say("重复得获【%s】，折换灵石 +40" % pass_name(pass_id), Color(0.96, 0.86, 0.50))
+		changed.emit()
+		return false
+	realm_passes.append(pass_id)
+	say("获得破界令牌：【%s】！对应界域结界已为你敞开！" % pass_name(pass_id), Color(1.0, 0.88, 0.42))
+	changed.emit()
+	save_game()
+	return true
+
+
+func get_affinity(npc_name: String) -> int:
+	return int(npc_affinity.get(npc_name, 0))
+
+
+func add_affinity(npc_name: String, pts: int) -> int:
+	var cur := get_affinity(npc_name) + pts
+	npc_affinity[npc_name] = cur
+	changed.emit()
+	return cur
+
+
+## 凡人未习心法无法催动御剑术冲破云层
+func can_ascend_cloud_sea() -> Dictionary:
+	if equipped_xinfa == "":
+		return {
+			"ok": false,
+			"reason": "你仍是一介未修心法的凡人，无法御剑冲破云海！请先在青云山麓拜师、淘货或探索奇遇习得【心法】。",
+		}
+	return {"ok": true, "reason": ""}
+
+
+## 六界进入门槛：既可通过提升修为境界强破界壁，也可凭探索/交易/首领掉落的破界令牌或特殊身份提前破界！
+func can_enter_region(region_id: String) -> Dictionary:
+	match region_id:
+		"qingyun":
+			return {"ok": true, "reason": "", "short": "已开放"}
+		"luoxia":
+			if equipped_xinfa != "" or has_pass("luoxia_pass"):
+				return {"ok": true, "reason": "", "short": "已开放"}
+			return {
+				"ok": false,
+				"reason": "凡躯尚未引气，落霞峡谷血煞横行！需先习得任意【心法】或购得【落霞通行令】。",
+				"short": "需习心法 / 落霞通行令",
+			}
+		"yaojie":
+			if realm_idx >= 1 or has_pass("yaojie_pass"):
+				return {"ok": true, "reason": "", "short": "已开放"}
+			return {
+				"ok": false,
+				"reason": "青丘妖障笼罩界门！需修为达【筑基/凝魄期】或持有【青丘妖界符】方可破界进入。",
+				"short": "需筑基期 / 青丘妖界符",
+			}
+		"mingjie":
+			if realm_idx >= 1 or demonic or is_soul_injured() or has_pass("mingjie_pass"):
+				return {"ok": true, "reason": "", "short": "已开放"}
+			return {
+				"ok": false,
+				"reason": "幽冥鬼门关生人勿近！需【筑基/凝魄期】、踏入魔道、身负魂伤或持有【幽冥引魂牌】。",
+				"short": "需筑基/入魔 / 引魂牌",
+			}
+		"mojie":
+			if realm_idx >= 2 or demonic or has_pass("mojie_pass"):
+				return {"ok": true, "reason": "", "short": "已开放"}
+			return {
+				"ok": false,
+				"reason": "九幽魔域血煞界壁暴烈异常！需【金丹/结煞期】、踏入魔道或持有【九幽魔令】。",
+				"short": "需金丹/魔修 / 九幽魔令",
+			}
+		"xianjie":
+			if realm_idx >= 3 or has_pass("xianjie_pass"):
+				return {"ok": true, "reason": "", "short": "已开放"}
+			return {
+				"ok": false,
+				"reason": "南天云海罡风凛冽！需修为达【元婴/化魔期】或持有【飞升接引玉符】方可登仙。",
+				"short": "需元婴期 / 接引玉符",
+			}
+		"shenjie":
+			if (realm_idx >= 4 and has_pass("shenjie_key")) or realm_idx >= 5:
+				return {"ok": true, "reason": "", "short": "已开放"}
+			return {
+				"ok": false,
+				"reason": "太初神墟为神界终焉之地！需【化神期 + 太初神匙】或登临【大乘期】强破星渊界壁。",
+				"short": "需化神+神匙 / 大乘期",
+			}
+	return {"ok": true, "reason": "", "short": "已开放"}
+
+
+## 随身炼丹（自由度扩展：随时随地利用灵草与魂晶炼制丹药）
+func craft_pill(recipe: String) -> Dictionary:
+	match recipe:
+		"huiyuan":
+			if herbs < 2:
+				return {"ok": false, "msg": "灵草不足（炼制回元丹需要 灵草 ×2）"}
+			herbs -= 2
+			pills["huiyuan"] = pills.get("huiyuan", 0) + 1
+			say("丹成香溢！随身炼得【回元丹 ×1】", Color(0.55, 0.96, 0.70))
+			changed.emit()
+			save_game()
+			return {"ok": true, "msg": "成功炼制【回元丹 ×1】（消耗 灵草 ×2）"}
+		"juqi":
+			if herbs < 3:
+				return {"ok": false, "msg": "灵草不足（炼制聚气丹需要 灵草 ×3）"}
+			herbs -= 3
+			pills["juqi"] = pills.get("juqi", 0) + 1
+			say("丹成光华！随身炼得【聚气丹 ×1】", Color(0.58, 0.90, 1.0))
+			changed.emit()
+			save_game()
+			return {"ok": true, "msg": "成功炼制【聚气丹 ×1】（消耗 灵草 ×3）"}
+		"guhun":
+			if herbs < 3 or lingshi < 15:
+				return {"ok": false, "msg": "材料不足（炼制固魂丹需要 灵草 ×3 + 灵石 15）"}
+			herbs -= 3
+			lingshi -= 15
+			pills["guhun"] = pills.get("guhun", 0) + 1
+			say("温魂丹成！随身炼得【固魂丹 ×1】", Color(0.75, 0.85, 1.0))
+			changed.emit()
+			save_game()
+			return {"ok": true, "msg": "成功炼制【固魂丹 ×1】（消耗 灵草 ×3 + 灵石 15）"}
+		"blood_pill":
+			if equipped_xinfa == "":
+				return {"ok": false, "msg": "尚未习得心法，贸然吞服噬魂血丹恐爆体而亡！"}
+			if soul_crystals < 2:
+				return {"ok": false, "msg": "魂晶不足（炼制噬魂血丹需要 魂晶 ×2）"}
+			soul_crystals -= 2
+			var gain := required() * 0.35
+			add_xiuwei(gain, "噬魂血丹")
+			add_karma(15)
+			heart_demon += 6.0
+			if heart_demon >= 100.0:
+				_qi_deviation()
+			changed.emit()
+			save_game()
+			return {"ok": true, "msg": "血焰炼丹立服！修为暴涨 +%d（业力 +15，心魔 +6）" % int(gain)}
+	return {"ok": false, "msg": "未知丹方"}
+
+
+# ============================================================
 # 存档
 # ============================================================
 func new_game() -> void:
@@ -683,6 +845,8 @@ func new_game() -> void:
 	owned_treasures = []
 	treasure_refine = {}
 	encounters_done = 0
+	realm_passes = []
+	npc_affinity = {}
 	demonic = false
 	school = "sword"
 	karma = 0
@@ -718,12 +882,13 @@ func _roll_lingen() -> int:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": 4, "realm_idx": realm_idx, "stage": stage, "xiuwei": xiuwei, "lingen": lingen,
+		"version": 5, "realm_idx": realm_idx, "stage": stage, "xiuwei": xiuwei, "lingen": lingen,
 		"origin": origin, "destiny_tags": destiny_tags,
 		"equipped_xinfa": equipped_xinfa, "owned_xinfas": owned_xinfas,
 		"equipped_gongfa": equipped_gongfa, "owned_gongfas": owned_gongfas,
 		"equipped_treasure": equipped_treasure, "owned_treasures": owned_treasures,
 		"treasure_refine": treasure_refine, "encounters_done": encounters_done,
+		"realm_passes": realm_passes, "npc_affinity": npc_affinity,
 		"demonic": demonic, "school": school, "karma": karma, "gongde": gongde, "heart_demon": heart_demon,
 		"soul_injury_until": soul_injury_until, "lingshi": lingshi, "herbs": herbs,
 		"soul_crystals": soul_crystals, "pills": pills, "lundao_points": lundao_points,
@@ -750,6 +915,8 @@ func from_dict(d: Dictionary) -> void:
 	owned_treasures = Array(d.get("owned_treasures", []))
 	treasure_refine = d.get("treasure_refine", {})
 	encounters_done = int(d.get("encounters_done", 0))
+	realm_passes = Array(d.get("realm_passes", []))
+	npc_affinity = d.get("npc_affinity", {})
 	demonic = bool(d.get("demonic", false))
 	school = str(d.get("school", "sword"))
 	karma = int(d.get("karma", 0))
@@ -812,7 +979,7 @@ func _setup_inputs() -> void:
 		"jump": [KEY_SPACE], "dodge": [KEY_SHIFT], "descend": [KEY_CTRL],
 		"attack": [KEY_J], "block": [KEY_K],
 		"skill_1": [KEY_Q, KEY_1], "skill_2": [KEY_E, KEY_2], "skill_3": [KEY_R, KEY_3],
-		"interact": [KEY_F], "lock_on": [KEY_TAB], "ascend": [KEY_T],
+		"interact": [KEY_F], "lock_on": [KEY_TAB], "ascend": [KEY_T], "fly": [KEY_V],
 		"panel": [KEY_C], "potion": [KEY_H], "meditate": [KEY_Z], "menu": [KEY_ESCAPE],
 	}
 	var mouse := {"attack": MOUSE_BUTTON_LEFT, "block": MOUSE_BUTTON_RIGHT, "lock_on": MOUSE_BUTTON_MIDDLE}

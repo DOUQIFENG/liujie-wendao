@@ -8,7 +8,7 @@ signal defeated(f: Fighter, killer: Fighter)
 signal died(f: Fighter)
 signal action_started(f: Fighter, kind: String)
 
-enum S { FREE, ACTION, DODGE, BLOCK, STAGGER, SOUL_OUT, DEAD, MEDITATE, CHANNEL, SCRIPTED }
+enum S { FREE, ACTION, DODGE, BLOCK, STAGGER, SOUL_OUT, DEAD, MEDITATE, CHANNEL, SCRIPTED, FLYING }
 
 const GRAVITY := 22.0
 const SOUL_OUT_TIME := 5.0
@@ -80,6 +80,9 @@ var _channel_target: Fighter
 var _channel_cb: Callable
 var _yaw := 0.0
 var _intent := {}
+var _hand_attach: BoneAttachment3D
+var _flight_trail: MeshInstance3D
+var _fly_vel := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -121,13 +124,26 @@ func _ready() -> void:
 
 
 func attach_weapon_to_hand() -> void:
+	if _flight_trail and is_instance_valid(_flight_trail):
+		_flight_trail.queue_free()
+		_flight_trail = null
 	if weapon_name == "":
 		return
-	var hand := model.find_child("HandR", true, false) as Node3D
 	if weapon == null:
 		weapon = ModelLib.spawn(weapon_name)
 	if weapon.get_parent():
 		weapon.get_parent().remove_child(weapon)
+	# 优先通过 Skeleton3D 的 BoneAttachment3D 实时绑定到 HandR 骨骼！
+	if anim and anim.skeleton and anim.skeleton.find_bone("HandR") >= 0:
+		if _hand_attach == null or not is_instance_valid(_hand_attach):
+			_hand_attach = BoneAttachment3D.new()
+			_hand_attach.name = "HandRAttach"
+			_hand_attach.bone_name = "HandR"
+			anim.skeleton.add_child(_hand_attach)
+		_hand_attach.add_child(weapon)
+		weapon.transform = Transform3D(Basis(Vector3.BACK, PI), Vector3(0.0, 0.075, 0.0))
+		return
+	var hand := model.find_child("HandR", true, false) as Node3D
 	if hand:
 		hand.add_child(weapon)
 		weapon.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO)
@@ -257,6 +273,9 @@ func _physics_process(delta: float) -> void:
 				stop_meditate()
 		S.CHANNEL:
 			_state_channel(delta)
+		S.FLYING:
+			_state_flying(delta)
+			return
 
 	# 冲刺 / 击退
 	var horiz := move
@@ -275,12 +294,87 @@ func _physics_process(delta: float) -> void:
 		elif velocity.y < 0.0:
 			velocity.y = -0.5
 		move_and_slide()
-	if global_position.y < -30.0:
+	if global_position.y < -60.0:
 		global_position = home + Vector3(0, 2, 0)
 		velocity = Vector3.ZERO
 
 	anim.speed = clampf(Vector2(move.x, move.z).length() / walk_speed, 0.0, 1.0)
 	anim.airborne = not is_on_floor() and state != S.SCRIPTED and state != S.MEDITATE
+
+
+func is_flying() -> bool:
+	return state == S.FLYING
+
+
+func start_flight() -> bool:
+	if state != S.FREE:
+		return false
+	state = S.FLYING
+	target = null
+	_fly_vel = Vector3(0.0, 6.0, 0.0)
+	anim.stop_action()
+	anim.pose = "fly"
+	if weapon:
+		if weapon.get_parent():
+			weapon.get_parent().remove_child(weapon)
+		visual.add_child(weapon)
+		weapon.transform = Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 1.85), Vector3(0, 0.06, -0.25))
+	if _flight_trail == null or not is_instance_valid(_flight_trail):
+		var tr := MeshInstance3D.new()
+		var tm := BoxMesh.new()
+		tm.size = Vector3(0.10, 0.025, 3.6)
+		tr.mesh = tm
+		tr.material_override = Fx.glow_mat(Color(0.55, 0.92, 1.0, 0.65) if skill_set != "demon" else Color(0.84, 0.35, 1.0, 0.65))
+		tr.position = Vector3(0.0, 0.06, -2.5)
+		visual.add_child(tr)
+		_flight_trail = tr
+	global_position.y += 1.8
+	Fx.ring(global_position, Color(0.55, 0.92, 1.0) if skill_set != "demon" else Color(0.84, 0.35, 1.0), 4.2, 0.55)
+	return true
+
+
+func stop_flight() -> void:
+	if state != S.FLYING:
+		return
+	state = S.FREE
+	_fly_vel = Vector3.ZERO
+	velocity = Vector3.ZERO
+	anim.pose = "idle"
+	if model:
+		model.rotation.z = 0.0
+	attach_weapon_to_hand()
+
+
+func _state_flying(delta: float) -> void:
+	anim.pose = "fly"
+	anim.airborne = false
+	anim.speed = 0.0
+	var mv: Vector3 = _intent.get("move", Vector3.ZERO)
+	var vy := 0.0
+	if _intent.get("jump_hold", false):
+		vy += 1.0
+	if _intent.get("descend_hold", false):
+		vy -= 1.0
+	var boost := bool(_intent.get("boost_hold", false))
+	var spd := 38.0 if boost else 21.0
+	var dir := Vector3(mv.x, vy * 0.85, mv.z)
+	var goal_vel := dir.normalized() * spd if dir.length() > 0.08 else Vector3.ZERO
+	_fly_vel = _fly_vel.lerp(goal_vel, 1.0 - exp(-4.8 * delta))
+	velocity = _fly_vel
+	move_and_slide()
+	var lim := TerrainGen.HALF - 8.0
+	global_position.x = clampf(global_position.x, -lim, lim)
+	global_position.z = clampf(global_position.z, -lim, lim)
+	global_position.y = clampf(global_position.y, -40.0, 185.0)
+	var flat := Vector3(_fly_vel.x, 0.0, _fly_vel.z)
+	if flat.length() > 1.2:
+		face_dir(flat)
+	if model:
+		var bank := clampf(-mv.cross(forward()).y * 0.35, -0.32, 0.32) if mv.length() > 0.1 else 0.0
+		model.rotation.z = lerpf(model.rotation.z, bank, 1.0 - exp(-5.0 * delta))
+	# 俯冲触地时自动丝滑降落
+	if is_on_floor() and vy < -0.1:
+		stop_flight()
 
 
 func _regen(delta: float) -> void:
@@ -588,6 +682,8 @@ func take_hit(attacker: Fighter, mult: float, poise_dmg: float, kb_dir: Vector3,
 			stop_meditate()
 		if state == S.CHANNEL:
 			cancel_channel()
+		if state == S.FLYING:
+			stop_flight()
 	hp -= dmg
 	_since_hit = 0.0
 	attacker._since_hit = 0.0

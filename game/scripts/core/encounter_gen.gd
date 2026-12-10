@@ -87,7 +87,29 @@ static func grant_random_loot(region_id: String, prefer := "any", bonus_tier := 
 		var chosen3: String = unseen3[randi() % unseen3.size()] if not unseen3.is_empty() else pool3[randi() % pool3.size()]
 		var is_new3 := gs.obtain_treasure(chosen3)
 		var label3 := CodexData.format_item(CodexData.TREASURES[chosen3])
-		return ("得获宝器 %s！（可在修炼面板佩戴祭炼）" % label3) if is_new3 else ("寻得同源宝器 %s，化作灵石 +55！" % label3)
+		var out3 := ("得获宝器 %s！（可在修炼面板佩戴祭炼）" % label3) if is_new3 else ("寻得同源宝器 %s，化作灵石 +55！" % label3)
+		return out3 + _maybe_bonus_pass(region_id)
+
+
+static func _maybe_bonus_pass(region_id: String) -> String:
+	var gs := GameState
+	if randf() > 0.22:
+		return ""
+	var pool := {
+		"qingyun": ["luoxia_pass"],
+		"luoxia": ["yaojie_pass", "mingjie_pass"],
+		"yaojie": ["mojie_pass", "mingjie_pass"],
+		"mingjie": ["mojie_pass", "yaojie_pass"],
+		"mojie": ["xianjie_pass"],
+		"xianjie": ["shenjie_key"],
+	}
+	if not pool.has(region_id):
+		return ""
+	for pid in pool[region_id]:
+		if not gs.has_pass(str(pid)):
+			gs.grant_pass(str(pid))
+			return "\n✦ 额外惊奇发现破界令牌：【%s】！" % gs.pass_name(str(pid))
+	return ""
 
 
 ## 淘宝盲盒（货郎 / 鬼市 / 九幽黑市通用，支持不同价位与极品爆率）

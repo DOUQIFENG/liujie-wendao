@@ -41,6 +41,7 @@ smoke "上清仙宫(仙界)" --scene=region --region=xianjie --newgame --quit-af
 smoke "太初神墟(神界)" --scene=region --region=shenjie --newgame --quit-after=4
 smoke "手机触控模式" --scene=region --region=qingyun --newgame --touch=1 --quit-after=4
 smoke "夜雨雷电光影" --scene=region --region=qingyun --newgame --time=night --weather=storm --quit-after=4
+smoke "界内自由御剑飞行" --scene=region --region=qingyun --newgame --scenario=fly --quit-after=4
 smoke "论道切磋" --scene=region --region=qingyun --newgame --scenario=spar --quit-after=26
 smoke "心境试炼(天雷渡劫)" --scene=region --region=qingyun --newgame --scenario=trial --quit-after=30
 smoke "落霞谷战斗(正道)" --scene=region --region=luoxia --newgame --scenario=fight --quit-after=36

@@ -20,7 +20,7 @@ func _ready() -> void:
 	add_child(arm)
 	cam = Camera3D.new()
 	cam.fov = 62.0
-	cam.far = 1500.0
+	cam.far = 2600.0
 	arm.add_child(cam)
 	cam.current = true
 
@@ -33,7 +33,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			distance = maxf(2.5, distance - 0.5)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			distance = minf(12.0, distance + 0.5)
+			distance = minf(14.0, distance + 0.5)
 
 
 func _process(delta: float) -> void:
@@ -54,7 +54,8 @@ func _process(delta: float) -> void:
 			yaw = lerp_angle(yaw, want, 1.0 - exp(-6.0 * delta))
 			pitch = lerpf(pitch, -0.28, 1.0 - exp(-3.0 * delta))
 	rotation = Vector3(pitch, yaw, 0)
-	arm.spring_length = lerpf(arm.spring_length, distance, 1.0 - exp(-8.0 * delta))
+	var want_dist := distance + (2.4 if (follow is Fighter and (follow as Fighter).is_flying()) else 0.0)
+	arm.spring_length = lerpf(arm.spring_length, want_dist, 1.0 - exp(-8.0 * delta))
 
 
 ## 相机水平朝向（用于把输入转换到世界空间）

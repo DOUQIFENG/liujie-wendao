@@ -15,10 +15,10 @@ run_shot() {
   echo "==> Capturing $name -> $target"
   rm -f "$target"
   if command -v xvfb-run >/dev/null 2>&1 && [ -z "${DISPLAY:-}" ]; then
-    timeout 120 xvfb-run -a -s "-screen 0 1600x900x24" \
-      "$GODOT" --rendering-driver "$DRIVER" --path "$ROOT/game" -- "$@" --shot="$target" 2>&1 | grep -E "SHOT_SAVED|SCRIPT ERROR|ERROR:" || true
+    timeout 180 xvfb-run -a -s "-screen 0 1600x900x24" \
+      "$GODOT" --audio-driver Dummy --rendering-driver "$DRIVER" --path "$ROOT/game" -- "$@" --shot="$target" 2>&1 | grep -E "SHOT_SAVED|SCRIPT ERROR|ERROR:" || true
   else
-    timeout 120 "$GODOT" --rendering-driver "$DRIVER" --path "$ROOT/game" -- "$@" --shot="$target" 2>&1 | grep -E "SHOT_SAVED|SCRIPT ERROR|ERROR:" || true
+    timeout 180 "$GODOT" --audio-driver Dummy --rendering-driver "$DRIVER" --path "$ROOT/game" -- "$@" --shot="$target" 2>&1 | grep -E "SHOT_SAVED|SCRIPT ERROR|ERROR:" || true
   fi
   if [ ! -f "$target" ]; then
     echo "  ✗ Failed to save $target" >&2
@@ -30,7 +30,7 @@ run_shot() {
 run_shot "01_title"               --scene=title --shot-delay=2.5
 run_shot "02_qingyun_gate"        --scene=region --region=qingyun --newgame --shot-delay=2.5
 run_shot "03_spar_combat"         --scene=region --region=qingyun --newgame --scenario=spar --shot-delay=5.0
-run_shot "04_cloud_sea"           --scene=cloud --region=qingyun --newgame --shot-delay=2.5
+run_shot "04_cloud_sea"           --scene=cloud --region=qingyun --newgame --xinfa=qingyun_yinqi --shot-delay=2.5
 run_shot "05_luoxia_sunset"       --scene=region --region=luoxia --newgame --shot-delay=2.5
 run_shot "06_demon_combat"        --scene=region --region=luoxia --newgame --scenario=demon --shot-delay=5.5
 run_shot "07_yaojie_forest"       --scene=region --region=yaojie --newgame --shot-delay=2.5
@@ -42,5 +42,6 @@ run_shot "12_mobile_touch"        --scene=region --region=qingyun --newgame --to
 run_shot "13_qingyun_night_storm" --scene=region --region=qingyun --newgame --time=night --weather=storm --shot-delay=2.8
 run_shot "14_opening_story"       --scene=region --region=qingyun --newgame --story=1 --shot-delay=2.5
 run_shot "15_codex_panel"         --scene=region --region=qingyun --newgame --panel=1 --shot-delay=2.5
+run_shot "16_sword_flight"        --scene=region --region=qingyun --newgame --scenario=fly --shot-delay=2.5
 
 echo "==> All screenshots saved in $OUT"

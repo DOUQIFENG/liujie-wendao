@@ -32,7 +32,10 @@ func think(f: Fighter, _delta: float) -> Dictionary:
 		"attack": TouchControls.action_just_pressed("attack"),
 		"block": TouchControls.action_pressed("block"),
 		"dodge": TouchControls.action_just_pressed("dodge"),
+		"boost_hold": TouchControls.action_pressed("dodge"),
 		"jump": TouchControls.action_just_pressed("jump"),
+		"jump_hold": TouchControls.action_pressed("jump"),
+		"descend_hold": TouchControls.action_pressed("descend"),
 		"skill": -1,
 	}
 	for i in 3:

@@ -1,12 +1,12 @@
 class_name RegionDefs
 extends RefCounted
-## 六界 7 大 640m × 640m 独立异域世界定义（拒绝任何「桥+河」套皮！）：
-## 1. 青云山门 (人界) — 阳光山村广场 + 坊市木棚 + 登仙青石长阶 + 三重翠峰（零水零桥入镜）
-## 2. 落霞大峡谷 (人界) — 56m 丹霞一线天红岩峡谷 + 凌空天然巨石拱门 + 荒漠赤壁（零水零桥）
-## 3. 万妖青丘 (妖界) — 幽深参天古木巨林 + 巨大荧光菌菇谷 + 盘绕古树根拱（零湖零桥）
-## 4. 幽冥渡口 (冥界) — 【唯一大江+奈何桥】75m 忘川大江 + 奈何石桥 + 渡魂舟 + 孟婆茶棚
-## 5. 九幽魔域 (魔界) — 焦黑火山玄岩荒原 + 地表龟裂熔岩火缝 + 黑曜魔城城墙与烽火堡垒（零海零桥）
-## 6. 上清仙宫 (仙界) — 脚踏翻涌白金云海 + 九重汉白玉登天长阶 + 盘龙玉柱仙阁群（零水零桥）
+## 六界 7 大 1200m × 1200m 独立异域世界定义（拒绝任何「桥+河」套皮！）：
+## 1. 青云山门 (人界) — 阳光山村广场 + 坊市木棚 + 登仙青石长阶 + 三重翠峰 + 北麓云隐秘阁（零水零桥入镜）
+## 2. 落霞大峡谷 (人界) — 56m 丹霞一线天红岩峡谷 + 凌空天然巨石拱门 + 深谷血坛（零水零桥）
+## 3. 万妖青丘 (妖界) — 幽深参天古木巨林 + 巨大荧光菌菇谷 + 盘绕古树根拱 + 四方灵丘（零湖零桥）
+## 4. 幽冥渡口 (冥界) — 【唯一大江+奈何桥】75m 忘川大江纵贯 1200m + 奈何石桥 + 渡魂舟 + 孟婆茶棚
+## 5. 九幽魔域 (魔界) — 焦黑火山玄岩荒原 + 地表龟裂熔岩火缝 + 黑曜魔城城墙与远山火山群（零海零桥）
+## 6. 上清仙宫 (仙界) — 脚踏翻涌白金云海 + 九重汉白玉登天长阶 + 环绕浮空仙岛群（零水零桥）
 ## 7. 太初神墟 (神界) — 深空星渊碎裂神陆 + 满天反重力悬浮巨石/残殿 + 苍穹旋转星环（零水零桥）
 
 const REGIONS := {
@@ -16,23 +16,26 @@ const REGIONS := {
 		"weather_pool": ["petals", "clear", "rain", "spirit_mist", "storm"], "initial_weather": "petals",
 		"sun_color": Color(1.0, 0.96, 0.88), "sun_energy": 1.05, "sun_rot": Vector3(-44, -36, 0),
 		"sky_top": Color(0.28, 0.56, 0.88), "sky_horizon": Color(0.78, 0.88, 0.96),
-		"fog_color": Color(0.75, 0.85, 0.92), "fog_density": 0.0014,
+		"fog_color": Color(0.75, 0.85, 0.92), "fog_density": 0.00095,
 		"ambient": Color(0.55, 0.65, 0.78), "ambient_energy": 0.34,
 		"grass": [Color(0.36, 0.62, 0.34), Color(0.28, 0.54, 0.31)], "rock": Color(0.42, 0.45, 0.5),
 		"path": Color(0.78, 0.74, 0.64), "sand": Color(0.84, 0.8, 0.66),
 		"water_shallow": Color(0.34, 0.72, 0.72, 0.8), "water_deep": Color(0.14, 0.36, 0.52, 0.94),
 		"water_foam": Color(0.95, 0.98, 1.0, 1.0),
-		"lake": {"pos": Vector2(165, 45), "r": 55.0, "depth": 5.5},
+		"lake": {"pos": Vector2(240, 65), "r": 72.0, "depth": 6.0},
 		"flats": [
 			{"pos": Vector2(0, 165), "r": 32.0, "h": 5.0, "paved": true},
 			{"pos": Vector2(0, 50), "r": 36.0, "h": 14.5, "paved": true},
 			{"pos": Vector2(-125, 10), "r": 24.0, "h": 22.0, "paved": true},
 			{"pos": Vector2(0, -80), "r": 38.0, "h": 25.0, "paved": true},
 			{"pos": Vector2(0, -198), "r": 30.0, "h": 37.5, "paved": true},
+			{"pos": Vector2(-260, -210), "r": 28.0, "h": 42.0, "paved": true},
+			{"pos": Vector2(220, -240), "r": 28.0, "h": 44.0, "paved": true},
 		],
 		"paths": [
 			[Vector2(0, 185), Vector2(0, 50)], [Vector2(0, 50), Vector2(-125, 10)],
 			[Vector2(0, 50), Vector2(0, -80)], [Vector2(0, -80), Vector2(0, -198)],
+			[Vector2(0, -198), Vector2(-260, -210)], [Vector2(0, -198), Vector2(220, -240)],
 		],
 		"stairs": [
 			{"a": Vector2(0, 132), "b": Vector2(0, 84), "w": 11.0, "style": "stone"},
@@ -58,6 +61,8 @@ const REGIONS := {
 			{"model": "pavilion", "pos": Vector2(-28, 42), "yaw": 22.0, "collide": true, "scale": 1.2},
 			{"model": "pavilion", "pos": Vector2(28, 42), "yaw": -22.0, "collide": true, "scale": 1.2},
 			{"model": "pavilion", "pos": Vector2(0, -104), "yaw": 0.0, "collide": true, "scale": 1.55},
+			{"model": "pavilion", "pos": Vector2(-260, -210), "yaw": 40.0, "collide": true, "scale": 1.6},
+			{"model": "pavilion", "pos": Vector2(220, -240), "yaw": -35.0, "collide": true, "scale": 1.65},
 			{"model": "altar_breakthrough", "pos": Vector2(0, -198), "yaw": 0.0, "no_collide": true, "tag": "altar", "scale": 1.65, "light": Color(0.55, 0.92, 1.0), "light_range": 24.0},
 			{"model": "stone_lantern", "pos": Vector2(-11, 152), "light": Color(1.0, 0.82, 0.45)},
 			{"model": "stone_lantern", "pos": Vector2(11, 152), "light": Color(1.0, 0.82, 0.45)},
@@ -66,8 +71,8 @@ const REGIONS := {
 			{"model": "stone_lantern", "pos": Vector2(-12, -55), "light": Color(1.0, 0.82, 0.45)},
 			{"model": "stone_lantern", "pos": Vector2(12, -55), "light": Color(1.0, 0.82, 0.45)},
 		],
-		"tree_models": ["pine_tree", "tree_round"], "tree_count": 170, "rock_count": 65,
-		"ground_model": "grass_tuft", "ground_scale": [0.7, 1.4], "grass_count": 420,
+		"tree_models": ["pine_tree", "tree_round"], "tree_count": 250, "rock_count": 95,
+		"ground_model": "grass_tuft", "ground_scale": [0.75, 1.5], "grass_count": 560,
 		"npcs": [
 			{"kind": "beggar_master", "name": "隐世老乞丐·风清子", "pos": Vector2(-13, 156), "yaw": 35.0, "realm": 4, "stage": 0},
 			{"kind": "peddler", "name": "行脚货郎·周游", "pos": Vector2(15, 155), "yaw": -45.0, "realm": 1, "stage": 0},
@@ -76,7 +81,7 @@ const REGIONS := {
 			{"kind": "spar", "name": "林师兄", "pos": Vector2(-18, 44), "yaw": 50.0, "realm": 0, "stage": 2, "reward": 12},
 			{"kind": "elder", "name": "传功长老", "pos": Vector2(0, -82), "yaw": 0.0, "realm": 2, "stage": 3},
 		],
-		"enemies": [], "patrols": [], "herbs": 22, "opps": 10, "peaks": 26,
+		"enemies": [], "patrols": [], "herbs": 40, "opps": 16, "peaks": 36,
 	},
 	"luoxia": {
 		"name": "落霞大峡谷", "realm": "人界", "zone": "争斗区 · 丹霞一线天", "safe": false, "qi_mult": 1.35, "seed": 77,
@@ -84,7 +89,7 @@ const REGIONS := {
 		"weather_pool": ["clear", "rain", "storm", "spirit_mist"], "initial_weather": "clear",
 		"sun_color": Color(1.0, 0.66, 0.36), "sun_energy": 1.0, "sun_rot": Vector3(-22, 62, 0),
 		"sky_top": Color(0.28, 0.24, 0.44), "sky_horizon": Color(0.96, 0.56, 0.32),
-		"fog_color": Color(0.76, 0.46, 0.34), "fog_density": 0.0018,
+		"fog_color": Color(0.76, 0.46, 0.34), "fog_density": 0.00115,
 		"ambient": Color(0.58, 0.4, 0.38), "ambient_energy": 0.34,
 		"grass": [Color(0.68, 0.44, 0.26), Color(0.58, 0.34, 0.2)], "rock": Color(0.62, 0.28, 0.18),
 		"path": Color(0.74, 0.54, 0.38), "sand": Color(0.78, 0.56, 0.36),
@@ -93,16 +98,19 @@ const REGIONS := {
 			{"pos": Vector2(18, 40), "r": 22.0, "h": 8.0, "paved": false},
 			{"pos": Vector2(-28, -50), "r": 22.0, "h": 10.0, "paved": false},
 			{"pos": Vector2(-52, -135), "r": 34.0, "h": 12.0, "paved": true},
+			{"pos": Vector2(10, -340), "r": 36.0, "h": 16.0, "paved": true},
 		],
 		"paths": [
 			[Vector2(54, 152), Vector2(46, 100)], [Vector2(46, 100), Vector2(18, 40)],
 			[Vector2(18, 40), Vector2(-28, -50)], [Vector2(-28, -50), Vector2(-52, -135)],
+			[Vector2(-52, -135), Vector2(10, -340)],
 		],
-		# 零水零桥！三大凌空丹霞天然巨石拱门横跨左右 56m 红岩绝壁之上！
+		# 零水零桥！四大凌空丹霞天然巨石拱门横跨左右 56m 红岩绝壁之上！
 		"canyon_arches": [
 			{"pos": Vector2(48, 114), "yaw": -16.0, "span": 64.0, "height": 23.0, "thick": 5.2},
 			{"pos": Vector2(28, 62), "yaw": -24.0, "span": 68.0, "height": 28.0, "thick": 6.0},
 			{"pos": Vector2(-6, -12), "yaw": -28.0, "span": 72.0, "height": 32.0, "thick": 6.5},
+			{"pos": Vector2(-26, -245), "yaw": 20.0, "span": 76.0, "height": 34.0, "thick": 6.8},
 		],
 		"spawn": Vector2(54, 156), "spawn_yaw": -166.0,
 		"props": [
@@ -113,12 +121,13 @@ const REGIONS := {
 			{"model": "shattered_temple", "pos": Vector2(32, 86), "yaw": 40.0, "scale": 1.15},
 			{"model": "blood_obelisk", "pos": Vector2(14, 34), "yaw": 25.0, "scale": 1.45, "light": Color(1.0, 0.28, 0.42), "always_light": true},
 			{"model": "shattered_temple", "pos": Vector2(-52, -162), "yaw": 0.0, "collide": true, "scale": 1.45},
+			{"model": "shattered_temple", "pos": Vector2(10, -360), "yaw": 15.0, "collide": true, "scale": 1.75},
 			{"model": "blood_obelisk", "pos": Vector2(-72, -135), "yaw": 30.0, "scale": 1.4, "light": Color(1.0, 0.25, 0.38), "always_light": true},
 			{"model": "blood_obelisk", "pos": Vector2(-32, -135), "yaw": -30.0, "scale": 1.4, "light": Color(1.0, 0.25, 0.38), "always_light": true},
 			{"model": "altar_breakthrough", "pos": Vector2(-52, -135), "yaw": 0.0, "no_collide": true, "tag": "altar", "scale": 1.5, "light": Color(1.0, 0.45, 0.35)},
 		],
-		"tree_models": ["pine_tree", "rock_b"], "tree_count": 75, "rock_count": 115,
-		"ground_model": "rock_a", "ground_scale": [0.35, 0.78], "grass_count": 210,
+		"tree_models": ["pine_tree", "rock_b"], "tree_count": 110, "rock_count": 165,
+		"ground_model": "rock_a", "ground_scale": [0.38, 0.85], "grass_count": 290,
 		"npcs": [
 			{"kind": "wounded_rogue", "name": "重伤散修·韩立风", "pos": Vector2(46, 142), "yaw": 120.0, "realm": 1, "stage": 1},
 			{"kind": "canyon_black", "name": "峡谷黑商·鬼手七", "pos": Vector2(61, 144), "yaw": -115.0, "realm": 2, "stage": 0},
@@ -131,12 +140,13 @@ const REGIONS := {
 			{"name": "血煞殿护法", "pos": Vector2(4, 16), "realm": 1, "stage": 0},
 			{"name": "血煞巡山客", "pos": Vector2(-32, -55), "realm": 1, "stage": 1},
 			{"name": "屠魂使", "pos": Vector2(-52, -124), "realm": 1, "stage": 3, "boss": true},
+			{"name": "赤壁血煞长老", "pos": Vector2(10, -335), "realm": 2, "stage": 1, "boss": true},
 		],
 		"patrols": [
 			{"name": "青云弟子", "pos": Vector2(42, 118), "realm": 0, "stage": 2},
 			{"name": "青云弟子", "pos": Vector2(10, 48), "realm": 0, "stage": 3},
 		],
-		"herbs": 26, "opps": 10, "peaks": 26,
+		"herbs": 44, "opps": 16, "peaks": 36,
 	},
 	"yaojie": {
 		"name": "万妖青丘", "realm": "妖界", "zone": "侧界 · 参天妖林", "safe": false, "qi_mult": 1.5, "seed": 108,
@@ -144,7 +154,7 @@ const REGIONS := {
 		"weather_pool": ["rain", "spirit_mist", "petals", "clear"], "initial_weather": "rain",
 		"sun_color": Color(0.84, 1.0, 0.86), "sun_energy": 0.92, "sun_rot": Vector3(-36, -55, 0),
 		"sky_top": Color(0.12, 0.42, 0.38), "sky_horizon": Color(0.56, 0.84, 0.72),
-		"fog_color": Color(0.42, 0.74, 0.64), "fog_density": 0.0024,
+		"fog_color": Color(0.42, 0.74, 0.64), "fog_density": 0.00145,
 		"ambient": Color(0.36, 0.62, 0.5), "ambient_energy": 0.42,
 		"grass": [Color(0.18, 0.56, 0.28), Color(0.12, 0.44, 0.24)], "rock": Color(0.28, 0.42, 0.34),
 		"path": Color(0.46, 0.52, 0.34), "sand": Color(0.52, 0.64, 0.42),
@@ -155,10 +165,13 @@ const REGIONS := {
 			{"pos": Vector2(-130, 35), "r": 24.0, "h": 16.0, "paved": false},
 			{"pos": Vector2(130, -40), "r": 24.0, "h": 18.0, "paved": false},
 			{"pos": Vector2(0, -185), "r": 30.0, "h": 28.0, "paved": true},
+			{"pos": Vector2(-280, -220), "r": 32.0, "h": 26.0, "paved": false},
+			{"pos": Vector2(270, -240), "r": 32.0, "h": 28.0, "paved": false},
 		],
 		"paths": [
 			[Vector2(0, 155), Vector2(0, -18)], [Vector2(0, -18), Vector2(0, -185)],
 			[Vector2(0, 40), Vector2(-130, 35)], [Vector2(0, -18), Vector2(130, -40)],
+			[Vector2(0, -185), Vector2(-280, -220)], [Vector2(0, -185), Vector2(270, -240)],
 		],
 		# 盘绕于林道上空的巨型苔藓古树根拱门
 		"forest_roots": [
@@ -174,6 +187,8 @@ const REGIONS := {
 			{"model": "demon_giant_tree", "pos": Vector2(-34, 80), "yaw": 85.0, "scale": 3.4},
 			{"model": "demon_giant_tree", "pos": Vector2(36, 74), "yaw": 155.0, "scale": 3.2},
 			{"model": "demon_giant_tree", "pos": Vector2(0, -18), "yaw": 0.0, "collide": true, "scale": 4.4, "light": Color(0.45, 1.0, 0.72), "light_range": 28.0},
+			{"model": "demon_giant_tree", "pos": Vector2(-280, -220), "yaw": 35.0, "collide": true, "scale": 4.0, "light": Color(0.45, 1.0, 0.72), "light_range": 26.0},
+			{"model": "demon_giant_tree", "pos": Vector2(270, -240), "yaw": -45.0, "collide": true, "scale": 4.2, "light": Color(0.45, 1.0, 0.72), "light_range": 26.0},
 			{"model": "spirit_mushroom", "pos": Vector2(-15, 136), "yaw": 10.0, "scale": 2.4, "light": Color(0.35, 1.0, 0.78), "always_light": true},
 			{"model": "spirit_mushroom", "pos": Vector2(17, 134), "yaw": 95.0, "scale": 2.2, "light": Color(0.42, 0.96, 0.85), "always_light": true},
 			{"model": "spirit_mushroom", "pos": Vector2(-20, 96), "yaw": 40.0, "scale": 2.8, "light": Color(0.35, 1.0, 0.78), "always_light": true},
@@ -184,8 +199,8 @@ const REGIONS := {
 			{"model": "beast_totem", "pos": Vector2(22, -168), "yaw": -20.0, "scale": 1.65, "light": Color(1.0, 0.82, 0.35)},
 			{"model": "altar_breakthrough", "pos": Vector2(0, -185), "yaw": 0.0, "no_collide": true, "tag": "altar", "scale": 1.7, "light": Color(0.45, 1.0, 0.72)},
 		],
-		"tree_models": ["demon_giant_tree", "spirit_mushroom", "tree_round"], "tree_count": 150, "rock_count": 55,
-		"ground_model": "spirit_mushroom", "ground_scale": [0.75, 1.55], "grass_count": 320,
+		"tree_models": ["demon_giant_tree", "spirit_mushroom", "tree_round"], "tree_count": 230, "rock_count": 85,
+		"ground_model": "spirit_mushroom", "ground_scale": [0.75, 1.55], "grass_count": 460,
 		"npcs": [
 			{"kind": "fox_immortal", "name": "九尾狐仙·苏璃", "pos": Vector2(-8, 134), "yaw": 25.0, "realm": 4, "stage": 1},
 			{"kind": "herb_merchant", "name": "青丘百草商", "pos": Vector2(11, 138), "yaw": -35.0},
@@ -199,9 +214,10 @@ const REGIONS := {
 			{"name": "裂山虎妖", "pos": Vector2(120, -32), "realm": 2, "stage": 1},
 			{"name": "古树妖将", "pos": Vector2(-24, -108), "realm": 2, "stage": 2},
 			{"name": "古树妖将", "pos": Vector2(24, -108), "realm": 2, "stage": 3},
+			{"name": "密林妖尊护卫", "pos": Vector2(-265, -210), "realm": 2, "stage": 3},
 			{"name": "万妖妖王", "pos": Vector2(0, -196), "realm": 3, "stage": 0, "boss": true},
 		],
-		"patrols": [], "herbs": 42, "opps": 10, "peaks": 26,
+		"patrols": [], "herbs": 60, "opps": 16, "peaks": 36,
 	},
 	"mingjie": {
 		"name": "幽冥渡口", "realm": "冥界", "zone": "侧界 · 忘川大江", "safe": false, "qi_mult": 1.6, "soul_mult": 1.5, "seed": 233,
@@ -209,7 +225,7 @@ const REGIONS := {
 		"weather_pool": ["spirit_mist", "rain", "stardust"], "initial_weather": "spirit_mist",
 		"sun_color": Color(0.48, 0.68, 0.96), "sun_energy": 0.56, "sun_rot": Vector3(-52, 42, 0),
 		"sky_top": Color(0.05, 0.07, 0.16), "sky_horizon": Color(0.18, 0.34, 0.48),
-		"fog_color": Color(0.12, 0.22, 0.34), "fog_density": 0.0024,
+		"fog_color": Color(0.12, 0.22, 0.34), "fog_density": 0.00145,
 		"ambient": Color(0.24, 0.34, 0.5), "ambient_energy": 0.46,
 		"grass": [Color(0.16, 0.22, 0.34), Color(0.22, 0.17, 0.32)], "rock": Color(0.18, 0.2, 0.28),
 		"path": Color(0.32, 0.36, 0.46), "sand": Color(0.24, 0.32, 0.42),
@@ -222,10 +238,12 @@ const REGIONS := {
 			{"pos": Vector2(-132, -135), "r": 24.0, "h": 6.5, "paved": true},
 			{"pos": Vector2(126, 24), "r": 30.0, "h": 14.5, "paved": true},
 			{"pos": Vector2(165, -135), "r": 34.0, "h": 21.5, "paved": true},
+			{"pos": Vector2(280, -290), "r": 32.0, "h": 26.0, "paved": true},
 		],
 		"paths": [
 			[Vector2(-150, 24), Vector2(-60, 24)], [Vector2(-124, 24), Vector2(-132, -135)],
 			[Vector2(62, 24), Vector2(126, 24)], [Vector2(126, 24), Vector2(165, -135)],
+			[Vector2(165, -135), Vector2(280, -290)],
 		],
 		"bridges": [
 			{"a": Vector2(-62, 24), "b": Vector2(64, 24), "w": 9.5, "arch": 6.0, "style": "stone"},
@@ -240,9 +258,11 @@ const REGIONS := {
 			{"model": "pavilion", "pos": Vector2(-120, 4), "yaw": 35.0, "collide": true, "scale": 1.15},
 			{"model": "underworld_torii", "pos": Vector2(126, 24), "yaw": 90.0, "collide": true, "scale": 1.35, "light": Color(0.32, 0.92, 1.0), "always_light": true},
 			{"model": "underworld_torii", "pos": Vector2(158, -108), "yaw": 0.0, "collide": true, "scale": 1.4, "light": Color(0.32, 0.92, 1.0), "always_light": true},
+			{"model": "underworld_torii", "pos": Vector2(280, -290), "yaw": -30.0, "collide": true, "scale": 1.65, "light": Color(0.32, 0.92, 1.0), "always_light": true},
 			{"model": "ghost_boat", "pos": Vector2(-24, 52), "yaw": 35.0, "on_water": true, "scale": 1.5, "light": Color(0.4, 0.95, 1.0), "always_light": true},
 			{"model": "ghost_boat", "pos": Vector2(18, -12), "yaw": -28.0, "on_water": true, "scale": 1.45, "light": Color(0.4, 0.95, 1.0), "always_light": true},
 			{"model": "ghost_boat", "pos": Vector2(-16, -78), "yaw": 18.0, "on_water": true, "scale": 1.5, "light": Color(0.4, 0.95, 1.0), "always_light": true},
+			{"model": "ghost_boat", "pos": Vector2(12, -230), "yaw": -20.0, "on_water": true, "scale": 1.6, "light": Color(0.4, 0.95, 1.0), "always_light": true},
 			{"model": "spider_lily", "pos": Vector2(-104, 12), "scale": 2.4},
 			{"model": "spider_lily", "pos": Vector2(-102, 36), "scale": 2.4},
 			{"model": "spider_lily", "pos": Vector2(-84, 14), "scale": 2.6},
@@ -253,8 +273,8 @@ const REGIONS := {
 			{"model": "stone_lantern", "pos": Vector2(-72, 31), "light": Color(0.38, 0.92, 1.0), "always_light": true},
 			{"model": "altar_breakthrough", "pos": Vector2(165, -135), "yaw": 0.0, "no_collide": true, "tag": "altar", "scale": 1.75, "light": Color(0.4, 0.88, 1.0), "always_light": true},
 		],
-		"tree_models": ["pine_tree", "rock_b"], "tree_count": 62, "rock_count": 72,
-		"ground_model": "spider_lily", "ground_scale": [0.95, 1.9], "grass_count": 340,
+		"tree_models": ["pine_tree", "rock_b"], "tree_count": 96, "rock_count": 110,
+		"ground_model": "spider_lily", "ground_scale": [0.95, 1.9], "grass_count": 480,
 		"npcs": [
 			{"kind": "ferryman", "name": "忘川摆渡人", "pos": Vector2(-92, 31), "yaw": -70.0, "realm": 2, "stage": 2},
 			{"kind": "mengpo", "name": "孟婆茶摊", "pos": Vector2(-106, 15), "yaw": 50.0, "realm": 4, "stage": 0},
@@ -267,9 +287,10 @@ const REGIONS := {
 			{"name": "无常勾魂使", "pos": Vector2(142, -32), "realm": 2, "stage": 2},
 			{"name": "无常勾魂使", "pos": Vector2(148, -68), "realm": 2, "stage": 2},
 			{"name": "无常勾魂使", "pos": Vector2(158, -94), "realm": 2, "stage": 3},
+			{"name": "黄泉镇魂将", "pos": Vector2(270, -280), "realm": 3, "stage": 0},
 			{"name": "阎罗判官", "pos": Vector2(165, -148), "realm": 3, "stage": 1, "boss": true},
 		],
-		"patrols": [], "herbs": 18, "opps": 10, "peaks": 24,
+		"patrols": [], "herbs": 34, "opps": 16, "peaks": 34,
 	},
 	"mojie": {
 		"name": "九幽魔域", "realm": "魔界", "zone": "魔修主场 · 黑曜魔城", "safe": false, "qi_mult": 1.8, "demon_qi_bonus": 1.3, "seed": 666,
@@ -277,16 +298,18 @@ const REGIONS := {
 		"weather_pool": ["ash", "storm", "spirit_mist"], "initial_weather": "ash",
 		"sun_color": Color(1.0, 0.38, 0.24), "sun_energy": 0.78, "sun_rot": Vector3(-36, 130, 0),
 		"sky_top": Color(0.14, 0.03, 0.06), "sky_horizon": Color(0.68, 0.18, 0.1),
-		"fog_color": Color(0.32, 0.09, 0.08), "fog_density": 0.0022,
+		"fog_color": Color(0.32, 0.09, 0.08), "fog_density": 0.0014,
 		"ambient": Color(0.44, 0.16, 0.18), "ambient_energy": 0.42,
 		"grass": [Color(0.14, 0.08, 0.1), Color(0.2, 0.1, 0.11)], "rock": Color(0.18, 0.1, 0.12),
 		"path": Color(0.24, 0.14, 0.16), "sand": Color(0.68, 0.24, 0.1),
-		# 零熔岩海！零桥！纯实心焦黑火山玄岩要塞、地表熔岩火缝、黑曜魔城城墙与烽火堡垒！
+		# 零熔岩海！零桥！纯实心焦黑火山玄岩要塞、地表熔岩火缝、黑曜魔城城墙与群峰火山口！
 		"craters": [
 			{"pos": Vector2(-95, 70), "r": 32.0},
 			{"pos": Vector2(98, 25), "r": 36.0},
 			{"pos": Vector2(-88, -90), "r": 30.0},
 			{"pos": Vector2(96, -110), "r": 34.0},
+			{"pos": Vector2(-260, -210), "r": 46.0},
+			{"pos": Vector2(270, -190), "r": 44.0},
 		],
 		"flats": [
 			{"pos": Vector2(0, 170), "r": 28.0, "h": 8.0, "paved": true},
@@ -294,10 +317,12 @@ const REGIONS := {
 			{"pos": Vector2(-120, -10), "r": 24.0, "h": 24.0, "paved": true},
 			{"pos": Vector2(0, -76), "r": 36.0, "h": 29.0, "paved": true},
 			{"pos": Vector2(0, -200), "r": 34.0, "h": 42.0, "paved": true},
+			{"pos": Vector2(210, -280), "r": 30.0, "h": 48.0, "paved": true},
 		],
 		"paths": [
 			[Vector2(0, 185), Vector2(0, 48)], [Vector2(0, 48), Vector2(0, -76)],
 			[Vector2(0, -76), Vector2(0, -200)], [Vector2(0, 48), Vector2(-120, -10)],
+			[Vector2(0, -200), Vector2(210, -280)],
 		],
 		# 黑曜魔城城墙、尖刺烽火台与地表龟裂熔岩火缝！
 		"fortress_walls": [
@@ -324,12 +349,13 @@ const REGIONS := {
 			{"model": "lava_spire", "pos": Vector2(-46, 52), "yaw": 60.0, "scale": 2.8, "light": Color(1.0, 0.38, 0.12), "always_light": true},
 			{"model": "lava_spire", "pos": Vector2(46, 52), "yaw": -60.0, "scale": 2.8, "light": Color(1.0, 0.38, 0.12), "always_light": true},
 			{"model": "demon_citadel_gate", "pos": Vector2(0, -110), "yaw": 0.0, "collide": true, "scale": 1.6, "light": Color(1.0, 0.22, 0.3), "always_light": true},
+			{"model": "demon_citadel_gate", "pos": Vector2(210, -280), "yaw": 30.0, "collide": true, "scale": 1.8, "light": Color(1.0, 0.22, 0.3), "always_light": true},
 			{"model": "blood_obelisk", "pos": Vector2(-24, -188), "yaw": 0.0, "scale": 1.7, "light": Color(1.0, 0.22, 0.35), "always_light": true},
 			{"model": "blood_obelisk", "pos": Vector2(24, -188), "yaw": 0.0, "scale": 1.7, "light": Color(1.0, 0.22, 0.35), "always_light": true},
 			{"model": "altar_breakthrough", "pos": Vector2(0, -200), "yaw": 0.0, "no_collide": true, "tag": "altar", "scale": 2.0, "light": Color(1.0, 0.25, 0.45), "always_light": true},
 		],
-		"tree_models": ["lava_spire", "blood_obelisk"], "tree_count": 78, "rock_count": 90,
-		"ground_model": "rock_a", "ground_scale": [0.4, 0.85], "grass_count": 200,
+		"tree_models": ["lava_spire", "blood_obelisk"], "tree_count": 115, "rock_count": 135,
+		"ground_model": "rock_a", "ground_scale": [0.42, 0.9], "grass_count": 280,
 		"npcs": [
 			{"kind": "blackmarket", "name": "九幽黑市商", "pos": Vector2(-14, 160), "yaw": 40.0},
 			{"kind": "blacksmith", "name": "炼器狂魔·赤火子", "pos": Vector2(15, 158), "yaw": -45.0, "realm": 3, "stage": 1},
@@ -342,9 +368,10 @@ const REGIONS := {
 			{"name": "魔宫血卫", "pos": Vector2(-18, -58), "realm": 2, "stage": 2},
 			{"name": "噬魂长老", "pos": Vector2(20, -68), "realm": 3, "stage": 0},
 			{"name": "魔宫统领", "pos": Vector2(0, -148), "realm": 3, "stage": 2},
+			{"name": "火山魔将", "pos": Vector2(200, -270), "realm": 3, "stage": 3},
 			{"name": "九幽魔尊", "pos": Vector2(0, -210), "realm": 4, "stage": 0, "boss": true},
 		],
-		"patrols": [], "herbs": 16, "opps": 10, "peaks": 28,
+		"patrols": [], "herbs": 34, "opps": 16, "peaks": 36,
 	},
 	"xianjie": {
 		"name": "上清仙宫", "realm": "仙界", "zone": "上界 · 九重云海天梯", "safe": false, "qi_mult": 2.4, "seed": 91,
@@ -354,14 +381,16 @@ const REGIONS := {
 		"weather_pool": ["petals", "stardust", "clear"], "initial_weather": "petals",
 		"sun_color": Color(1.0, 0.95, 0.82), "sun_energy": 0.88, "sun_rot": Vector3(-48, -52, 0),
 		"sky_top": Color(0.24, 0.56, 0.94), "sky_horizon": Color(0.96, 0.94, 0.86),
-		"fog_color": Color(0.90, 0.93, 0.98), "fog_density": 0.0012,
+		"fog_color": Color(0.90, 0.93, 0.98), "fog_density": 0.0008,
 		"ambient": Color(0.72, 0.78, 0.88), "ambient_energy": 0.38,
 		"grass": [Color(0.62, 0.78, 0.78), Color(0.54, 0.72, 0.76)], "rock": Color(0.84, 0.86, 0.88),
 		"path": Color(0.72, 0.82, 0.84), "sand": Color(0.82, 0.86, 0.86),
-		# 零水零桥！脚踏白金翻涌云海，宽阔汉白玉登天长阶直通四重仙山琼楼！
+		# 零水零桥！脚踏白金翻涌云海，宽阔汉白玉登天长阶直通四重仙山琼楼，外围更有四座可御剑飞临的浮空仙岛！
 		"islands": [
-			{"pos": Vector2(-150, 40), "r": 42.0, "h": 24.0, "edge": 18.0},
-			{"pos": Vector2(150, 40), "r": 42.0, "h": 24.0, "edge": 18.0},
+			{"pos": Vector2(-150, 40), "r": 44.0, "h": 24.0, "edge": 20.0},
+			{"pos": Vector2(150, 40), "r": 44.0, "h": 24.0, "edge": 20.0},
+			{"pos": Vector2(-260, -180), "r": 52.0, "h": 38.0, "edge": 22.0},
+			{"pos": Vector2(260, -180), "r": 52.0, "h": 38.0, "edge": 22.0},
 		],
 		"flats": [
 			{"pos": Vector2(0, 185), "r": 34.0, "h": 11.0, "paved": true},
@@ -395,10 +424,12 @@ const REGIONS := {
 			{"model": "immortal_arch", "pos": Vector2(0, -146), "yaw": 0.0, "collide": true, "scale": 1.65, "light": Color(1.0, 0.9, 0.58)},
 			{"model": "pavilion", "pos": Vector2(-150, 40), "yaw": 30.0, "collide": true, "scale": 1.7},
 			{"model": "pavilion", "pos": Vector2(150, 40), "yaw": -30.0, "collide": true, "scale": 1.7},
+			{"model": "pavilion", "pos": Vector2(-260, -180), "yaw": 40.0, "collide": true, "scale": 2.0},
+			{"model": "pavilion", "pos": Vector2(260, -180), "yaw": -40.0, "collide": true, "scale": 2.0},
 			{"model": "altar_breakthrough", "pos": Vector2(0, -175), "yaw": 0.0, "no_collide": true, "tag": "altar", "scale": 2.0, "light": Color(1.0, 0.92, 0.52)},
 		],
-		"tree_models": ["tree_round", "jade_pillar"], "tree_count": 64, "rock_count": 28,
-		"ground_model": "grass_tuft", "ground_scale": [0.55, 0.95], "grass_count": 140,
+		"tree_models": ["tree_round", "jade_pillar"], "tree_count": 64, "rock_count": 30,
+		"ground_model": "grass_tuft", "ground_scale": [0.55, 0.95], "grass_count": 150,
 		"npcs": [
 			{"kind": "yaochi_fairy", "name": "瑶池仙子·云霓", "pos": Vector2(-12, 176), "yaw": 32.0, "realm": 6, "stage": 0},
 			{"kind": "exiled_immortal", "name": "贬谪散仙·白眉", "pos": Vector2(13, 176), "yaw": -35.0, "realm": 5, "stage": 2},
@@ -408,9 +439,10 @@ const REGIONS := {
 		"enemies": [
 			{"name": "巡天仙卫", "pos": Vector2(-14, -36), "realm": 4, "stage": 0},
 			{"name": "巡天仙卫", "pos": Vector2(14, -36), "realm": 4, "stage": 1},
+			{"name": "云岛镇守仙将", "pos": Vector2(-245, -175), "realm": 4, "stage": 3},
 			{"name": "玄霄仙将", "pos": Vector2(0, -186), "realm": 5, "stage": 0, "boss": true},
 		],
-		"patrols": [], "herbs": 24, "opps": 10, "peaks": 26,
+		"patrols": [], "herbs": 36, "opps": 16, "peaks": 20,
 	},
 	"shenjie": {
 		"name": "太初神墟", "realm": "神界", "zone": "终界 · 反重力星墟", "safe": false, "qi_mult": 3.2, "seed": 999,
@@ -420,21 +452,25 @@ const REGIONS := {
 		"weather_pool": ["stardust", "spirit_mist", "storm"], "initial_weather": "stardust",
 		"sun_color": Color(0.86, 0.72, 1.0), "sun_energy": 0.76, "sun_rot": Vector3(-52, -70, 0),
 		"sky_top": Color(0.03, 0.02, 0.09), "sky_horizon": Color(0.24, 0.14, 0.44),
-		"fog_color": Color(0.14, 0.08, 0.28), "fog_density": 0.0014,
+		"fog_color": Color(0.14, 0.08, 0.28), "fog_density": 0.0009,
 		"ambient": Color(0.42, 0.32, 0.62), "ambient_energy": 0.48,
 		"grass": [Color(0.22, 0.16, 0.38), Color(0.14, 0.11, 0.28)], "rock": Color(0.32, 0.26, 0.5),
 		"path": Color(0.42, 0.34, 0.62), "sand": Color(0.28, 0.22, 0.46),
-		# 零水面！零桥！深空星海中的破碎神界高原 + 满天悬浮反重力巨石与旋转星轨光环！
+		# 零水面！零桥！深空星海中的宏伟破碎神界高原 + 满天悬浮反重力巨石与旋转星轨光环！
 		"flats": [
 			{"pos": Vector2(0, 140), "r": 32.0, "h": 12.0, "paved": true},
 			{"pos": Vector2(0, 10), "r": 48.0, "h": 20.0, "paved": true},
 			{"pos": Vector2(-115, 20), "r": 26.0, "h": 22.0, "paved": true},
 			{"pos": Vector2(115, 20), "r": 26.0, "h": 22.0, "paved": true},
 			{"pos": Vector2(0, -145), "r": 40.0, "h": 34.0, "paved": true},
+			{"pos": Vector2(-210, -190), "r": 30.0, "h": 32.0, "paved": true},
+			{"pos": Vector2(210, -190), "r": 30.0, "h": 32.0, "paved": true},
 		],
 		"paths": [
 			[Vector2(0, 155), Vector2(0, -145)],
 			[Vector2(-115, 20), Vector2(115, 20)],
+			[Vector2(0, -145), Vector2(-210, -190)],
+			[Vector2(0, -145), Vector2(210, -190)],
 		],
 		"spawn": Vector2(0, 148), "spawn_yaw": 180.0,
 		"props": [
@@ -446,13 +482,15 @@ const REGIONS := {
 			{"model": "divine_monolith", "pos": Vector2(32, 10), "yaw": -15.0, "scale": 2.0, "light": Color(1.0, 0.82, 0.45), "always_light": true},
 			{"model": "shattered_temple", "pos": Vector2(-115, 20), "yaw": 30.0, "collide": true, "scale": 1.8},
 			{"model": "shattered_temple", "pos": Vector2(115, 20), "yaw": -30.0, "collide": true, "scale": 1.8},
+			{"model": "shattered_temple", "pos": Vector2(-210, -190), "yaw": 25.0, "collide": true, "scale": 2.2},
+			{"model": "shattered_temple", "pos": Vector2(210, -190), "yaw": -25.0, "collide": true, "scale": 2.2},
 			{"model": "shattered_temple", "pos": Vector2(0, -172), "yaw": 0.0, "collide": true, "scale": 2.4},
 			{"model": "divine_monolith", "pos": Vector2(-28, -125), "yaw": 0.0, "scale": 2.2, "light": Color(0.9, 0.72, 1.0), "always_light": true},
 			{"model": "divine_monolith", "pos": Vector2(28, -125), "yaw": 0.0, "scale": 2.2, "light": Color(0.9, 0.72, 1.0), "always_light": true},
 			{"model": "altar_breakthrough", "pos": Vector2(0, -145), "yaw": 0.0, "no_collide": true, "tag": "altar", "scale": 2.3, "light": Color(0.95, 0.78, 1.0), "always_light": true},
 		],
-		"tree_models": ["divine_monolith", "shattered_temple"], "tree_count": 34, "rock_count": 72,
-		"ground_model": "rock_a", "ground_scale": [0.42, 0.92], "grass_count": 160,
+		"tree_models": ["divine_monolith", "shattered_temple"], "tree_count": 56, "rock_count": 115,
+		"ground_model": "rock_a", "ground_scale": [0.45, 0.96], "grass_count": 240,
 		"npcs": [
 			{"kind": "star_keeper", "name": "星墟守碑灵", "pos": Vector2(-11, 130), "yaw": 28.0, "realm": 7, "stage": 0},
 			{"kind": "time_traveler", "name": "时光旅人·无名", "pos": Vector2(12, 130), "yaw": -30.0, "realm": 6, "stage": 2},
@@ -463,13 +501,14 @@ const REGIONS := {
 			{"name": "太初守墟神卫", "pos": Vector2(18, 20), "realm": 5, "stage": 3},
 			{"name": "碎殿法则灵", "pos": Vector2(-22, -74), "realm": 6, "stage": 0},
 			{"name": "碎殿法则灵", "pos": Vector2(22, -74), "realm": 6, "stage": 1},
+			{"name": "星渊古神卫", "pos": Vector2(-200, -180), "realm": 6, "stage": 2},
 			{"name": "太初法则化身", "pos": Vector2(0, -158), "realm": 7, "stage": 0, "boss": true},
 		],
-		"patrols": [], "herbs": 20, "opps": 10, "peaks": 0,
+		"patrols": [], "herbs": 36, "opps": 16, "peaks": 0,
 	},
 }
 
-## 六界云海沙盘浮岛位置（全部开放，按 T 升空后可自由御剑飞渡或一键寻界）
+## 六界云海沙盘浮岛位置（受六界破界限制保护：未达境界或未持破界令牌的界域将升起结界光罩！）
 const ISLANDS := [
 	{"id": "qingyun", "name": "青云山门", "realm": "人界", "hint": "登仙山村 · 青石长阶", "pos": Vector3(-130, 0, -40), "scale": 3.4, "locked": "", "tint": Color(1.0, 1.0, 1.0)},
 	{"id": "luoxia",  "name": "落霞大峡谷", "realm": "人界", "hint": "丹霞一线天 · 巨石拱门", "pos": Vector3(140, -6, 70), "scale": 3.0, "locked": "", "tint": Color(1.0, 0.85, 0.72)},

@@ -388,7 +388,7 @@ def build_character(name, cfg):
         gem.transform(T(0, -0.054, HEAD_Z + 0.310) @ S(1, 0.6, 1.3))
         mb.add(gem, "glow_purple")
     hs.free()
-    mb.build(W((0, 0, HEAD_Z)), head)
+    hair_obj = mb.build(W((0, 0, HEAD_Z)), head)
 
     # ------------------------------------------------------------------ Arms
     fl = cfg["sleeve_flare"]
@@ -396,6 +396,7 @@ def build_character(name, cfg):
                    (-.02, .058, .060, .002, 0), (-.12, .058, .068, .006, 0), (-.24, .060, .086, .010, .004),
                    (-.36, .064, .110, .015, .010), (-.46, .068, .132, .019, .016), (-.535, .070, .146, .021, .020)]
     sleeve = [(z, rx, .060 + (ry - .060) * fl if z < 0 else ry, cx * fl, cy * fl) for z, rx, ry, cx, cy in base_sleeve]
+    arms_map = {}
     for s, nm in ((1, "ArmL"), (-1, "ArmR")):
         px = s * arm_x
         pz = SHOULDER_Z
@@ -426,7 +427,7 @@ def build_character(name, cfg):
                    [(.011, .011), (.010, .009), (0, 0)], seg=6)
         mb.add(th, cfg["skin"])
         arm = mb.build(W((px, 0, pz)), torso)
-        make_empty("HandL" if s > 0 else "HandR", W((hx, -0.004, pz - 0.65)), arm)
+        arms_map[nm] = arm
 
     # ------------------------------------------------------------------ Robe (下裳)
     mb = MB("Robe")
@@ -444,9 +445,10 @@ def build_character(name, cfg):
     if demon:
         mb.add(loft_shell([(0.262, .2675, .2295), (0.272, .2665, .2285)], 0.02, seg=24, exp=2.2, cap_top=False),
                "glow_purple")
-    mb.build(W((0, 0, ROBE_Z)), hips)
+    robe_obj = mb.build(W((0, 0, ROBE_Z)), hips)
 
     # ------------------------------------------------------------------ Legs
+    legs_map = {}
     for s, nm in ((1, "LegL"), (-1, "LegR")):
         px = s * LEG_X
         mb = MB(nm)
@@ -464,10 +466,25 @@ def build_character(name, cfg):
         fg.transform(Matrix(((1, 0, 0, px), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1))))
         fg.map_verts(lambda v: (v.x, v.y, max(v.z, 0.0)))
         mb.add(fg, lambda c, n, t: "sole" if n.z < -0.8 else cfg["boot"])
-        mb.build(W((px, 0, HIP_JOINT_Z)), hips)
+        legs_map[nm] = mb.build(W((px, 0, HIP_JOINT_Z)), hips)
 
-    print("  [%s] pivots:" % name)
-    print_pivots()
+    # ------------------------------------------------------------------ 真骨骼绑定与 21 套烘焙动画
+    from rig_character import rig_and_animate_character
+    rig_and_animate_character(
+        name,
+        {
+            "Torso": torso, "Head": head, "Hair": hair_obj,
+            "ArmL": arms_map["ArmL"], "ArmR": arms_map["ArmR"],
+            "Robe": robe_obj,
+            "LegL": legs_map["LegL"], "LegR": legs_map["LegR"],
+        },
+        dict(
+            wx=wx, hz=hz, arm_x=arm_x,
+            HEAD_Z=HEAD_Z, SHOULDER_Z=SHOULDER_Z, HIP_JOINT_Z=HIP_JOINT_Z,
+            HIPS_Z=HIPS_Z, ROBE_Z=ROBE_Z, LEG_X=LEG_X,
+        ),
+    )
+    print("  [%s] rigged skeleton & animations ready" % name)
 
 
 def asset_cultivator_sword():

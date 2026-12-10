@@ -51,6 +51,8 @@ func _ready() -> void:
 		GameState.stage = int(args["stage"])
 	if args.has("lingshi"):
 		GameState.lingshi = int(args["lingshi"])
+	if args.has("xinfa"):
+		GameState.learn_xinfa(str(args["xinfa"]), true)
 	if args.has("scene"):
 		var map := {"title": "res://scenes/title.tscn", "region": "res://scenes/region.tscn", "cloud": "res://scenes/cloud_sea.tscn"}
 		var path: String = map.get(args["scene"], "")
@@ -91,7 +93,7 @@ func _apply_cam(parent: Node) -> void:
 		return
 	var c := Camera3D.new()
 	c.fov = 55.0
-	c.far = 2000.0
+	c.far = 2600.0
 	parent.add_child(c)
 	c.global_position = Vector3(float(v[0]), float(v[1]), float(v[2]))
 	c.look_at(Vector3(float(v[3]), float(v[4]), float(v[5])), Vector3.UP)
@@ -157,6 +159,14 @@ func on_region_ready(r: Node) -> void:
 			if GameState.equipped_xinfa == "":
 				GameState.learn_xinfa("tuna_canpian", true)
 			r.player.start_meditate()
+		"fly":
+			if GameState.equipped_xinfa == "":
+				GameState.learn_xinfa("qingyun_yinqi", true)
+			var pf: Fighter = r.player
+			pf.start_flight()
+			pf.global_position = Vector3(0.0, r.ground_y(0.0, 128.0) + 22.0, 128.0)
+			pf.face_dir(Vector3(0.0, 0.0, -1.0), true)
+			r.rig.snap_behind(pf)
 	_apply_cam(r)
 
 

@@ -23,6 +23,7 @@ var _region_lbl: Label
 var _env_lbl: Label
 var _res_lbl: Label
 var _med_btn: Button
+var _fly_btn: Button
 
 var _hp_bar: ProgressBar
 var _hp_val_lbl: Label
@@ -134,10 +135,10 @@ func _build_top_left(root: Control) -> void:
 func _build_top_right(root: Control) -> void:
 	var card := UiKit.hud_card(UiKit.GOLD, 10, 12, 8)
 	card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	card.offset_left = -430.0
+	card.offset_left = -496.0
 	card.offset_top = 14.0
 	card.offset_right = -18.0
-	card.custom_minimum_size = Vector2(412, 0)
+	card.custom_minimum_size = Vector2(478, 0)
 	root.add_child(card)
 
 	var vbox := VBoxContainer.new()
@@ -170,7 +171,7 @@ func _build_top_right(root: Control) -> void:
 
 	vbox.add_child(UiKit.divider(Color(0.72, 0.60, 0.36, 0.35), 1.0))
 
-	# 第四行：快捷玄玉按钮（运功 / 藏经 / 天象 / 时辰 / 云海）
+	# 第四行：快捷玄玉按钮（运功 / 御剑 / 藏经 / 天象 / 时辰 / 云海）
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_END
 	btn_row.add_theme_constant_override("separation", 6)
@@ -181,17 +182,22 @@ func _build_top_right(root: Control) -> void:
 			region_ref.toggle_meditate(), UiKit.JADE_GLOW, 68, 26)
 	btn_row.add_child(_med_btn)
 
+	_fly_btn = UiKit.hud_btn("御剑(V)", func():
+		if region_ref and region_ref.has_method("toggle_flight"):
+			region_ref.toggle_flight(), Color(0.46, 0.90, 1.0), 68, 26)
+	btn_row.add_child(_fly_btn)
+
 	btn_row.add_child(UiKit.hud_btn("藏经(C)", func():
 		if region_ref and region_ref.has_method("open_cultivation_panel"):
 			region_ref.open_cultivation_panel(), UiKit.GOLD, 68, 26))
 
 	btn_row.add_child(UiKit.hud_btn("天象", func():
 		if weather_ref and is_instance_valid(weather_ref):
-			weather_ref.cycle_next_weather(), Color(0.58, 0.84, 1.0), 50, 26))
+			weather_ref.cycle_next_weather(), Color(0.58, 0.84, 1.0), 48, 26))
 
 	btn_row.add_child(UiKit.hud_btn("时辰", func():
 		if lighting_ref and is_instance_valid(lighting_ref):
-			lighting_ref.cycle_next_time(), Color(1.0, 0.78, 0.45), 50, 26))
+			lighting_ref.cycle_next_time(), Color(1.0, 0.78, 0.45), 48, 26))
 
 	btn_row.add_child(UiKit.hud_btn("云海(T)", func():
 		if region_ref and region_ref.has_method("ascend_now"):
@@ -354,7 +360,7 @@ func _build_help_strip(root: Control) -> void:
 	_help_card.offset_left = 18.0
 	_help_card.offset_top = -54.0
 	_help_card.offset_bottom = -14.0
-	var lbl := UiKit.label("WASD 移动  左键/J 普攻  右键/K 弹反  Shift 闪避  Q/E/R 功法\nZ 运转心法  C 藏经宝器  F 交互奇遇  T 御剑云海  Esc 菜单", 11, Color(0.90, 0.88, 0.82, 0.88), false)
+	var lbl := UiKit.label("WASD 移动  左键/J 普攻  右键/K 弹反  Shift 闪避/疾飞  Q/E/R 功法\nZ 运转心法  V 界内御剑  C 藏经炼丹  F 交互奇遇  T 云海六界  Esc 菜单", 11, Color(0.90, 0.88, 0.82, 0.88), false)
 	_help_card.add_child(lbl)
 	root.add_child(_help_card)
 
@@ -515,6 +521,8 @@ func _refresh() -> void:
 
 	if _med_btn:
 		_med_btn.text = "收功(Z)" if gs.meditating else "运功(Z)"
+	if _fly_btn:
+		_fly_btn.text = "落剑(V)" if (player and is_instance_valid(player) and player.is_flying()) else "御剑(V)"
 
 	if player == null or not is_instance_valid(player):
 		return
@@ -720,7 +728,12 @@ func show_cultivation_panel(actions: Dictionary) -> void:
 			lines.append("仙途声望：功德 %d   论道积分 %d" % [gs.gongde, gs.lundao_points])
 		if gs.is_soul_injured():
 			lines.append("【魂伤】剩余 %d 秒，运功速度 -30%%（可服固魂丹或往冥界摆渡人处治愈）" % int(gs.soul_injury_left()))
-		lines.append("随身丹药：聚气丹 ×%d   回元丹 ×%d   固魂丹 ×%d" % [gs.pills.get("juqi", 0), gs.pills.get("huiyuan", 0), gs.pills.get("guhun", 0)])
+		var pass_names := []
+		for pid in gs.realm_passes:
+			pass_names.append(gs.pass_name(str(pid)))
+		var pass_txt := " / ".join(pass_names) if not pass_names.is_empty() else "无（可通过破境、黑市、首领或奇遇获得）"
+		lines.append("破界令牌：%s" % pass_txt)
+		lines.append("随身丹药：聚气丹 ×%d   回元丹 ×%d   固魂丹 ×%d   灵草 ×%d" % [gs.pills.get("juqi", 0), gs.pills.get("huiyuan", 0), gs.pills.get("guhun", 0), gs.herbs])
 		info.text = "\n".join(lines)
 		bar.value = 0.0 if gs.is_mortal() else (gs.xiuwei / gs.required())
 		for key in actions:
@@ -803,7 +816,7 @@ class _MiniRadar extends Control:
 		draw_string(fnt, c + Vector2(-rad + 5.0, 4.0), "西", HORIZONTAL_ALIGNMENT_CENTER, -1, 10, Color(0.82, 0.76, 0.60, 0.75))
 
 		var pp := hud.player.global_position
-		var scale_m := (rad - 8.0) / 240.0  # 覆盖 640m 大地图 240m 半径范围
+		var scale_m := (rad - 8.0) / 420.0  # 覆盖 1200m 大地图 420m 半径范围
 		var rnode := hud.region_ref
 
 		# 野外奇遇光点（青金菱星）

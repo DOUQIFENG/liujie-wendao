@@ -20,6 +20,9 @@ var _joy_offset := Vector2.ZERO
 var _look_finger := -1
 var _look_last := Vector2.ZERO
 var _interact_btn: Button
+var _fly_up_btn: Button
+var _fly_down_btn: Button
+var _jump_btn: Button
 var _mouse_joy := false
 var _mouse_look := false
 
@@ -115,6 +118,15 @@ func _sync_visibility() -> void:
 		_root.visible = enabled
 
 
+func set_flight_mode(flying: bool) -> void:
+	if _fly_up_btn:
+		_fly_up_btn.visible = flying
+	if _fly_down_btn:
+		_fly_down_btn.visible = flying
+	if _jump_btn:
+		_jump_btn.visible = not flying
+
+
 func set_interact_prompt(text: String) -> void:
 	if _interact_btn == null:
 		return
@@ -206,28 +218,38 @@ func _build_region_buttons() -> void:
 	var atk_btn := _round_btn("攻", 92.0, Color(0.95, 0.50, 0.30), func(): trigger("attack"))
 	_place_br(atk_btn, -118.0, -116.0, 92.0, 92.0)
 
-	var dodge_btn := _round_btn("闪", 68.0, Color(0.46, 0.88, 0.96), func(): trigger("dodge"))
+	var dodge_btn := _round_btn("闪", 68.0, Color(0.46, 0.88, 0.96), func(): set_held("dodge", true); trigger("dodge"), func(): set_held("dodge", false))
 	_place_br(dodge_btn, -114.0, -204.0, 68.0, 68.0)
 
 	var block_btn := _round_btn("挡", 68.0, UiKit.GOLD_BRIGHT, func(): set_held("block", true), func(): set_held("block", false))
 	_place_br(block_btn, -196.0, -204.0, 68.0, 68.0)
 
-	var jump_btn := _round_btn("跳", 62.0, Color(0.66, 0.94, 0.68), func(): trigger("jump"))
-	_place_br(jump_btn, -274.0, -198.0, 62.0, 62.0)
+	_jump_btn = _round_btn("跳", 62.0, Color(0.66, 0.94, 0.68), func(): trigger("jump"))
+	_place_br(_jump_btn, -274.0, -198.0, 62.0, 62.0)
+
+	# 界内自由御剑时自动显示的升/降浮空钮
+	_fly_up_btn = _round_btn("升", 64.0, UiKit.JADE_GLOW, func(): set_held("jump", true), func(): set_held("jump", false))
+	_fly_up_btn.visible = false
+	_place_br(_fly_up_btn, -276.0, -264.0, 64.0, 64.0)
+
+	_fly_down_btn = _round_btn("降", 64.0, Color(0.72, 0.80, 0.96), func(): set_held("descend", true), func(): set_held("descend", false))
+	_fly_down_btn.visible = false
+	_place_br(_fly_down_btn, -276.0, -192.0, 64.0, 64.0)
 
 	var lock_btn := _pill_btn("锁定", 66.0, 42.0, UiKit.GOLD, func(): trigger("lock_on"))
 	_place_br(lock_btn, -354.0, -188.0, 66.0, 42.0)
 
-	# 顶部左侧快捷栏（置于修士玉牌下方，不重叠）：运功 / 藏经 / 丹药 / 御剑 / 菜单
+	# 顶部左侧快捷栏（置于修士玉牌下方，不重叠）：运功 / 御飞 / 藏经 / 丹药 / 云海 / 菜单
 	var bar := HBoxContainer.new()
 	bar.position = Vector2(18, 174)
 	bar.add_theme_constant_override("separation", 6)
 	_root.add_child(bar)
-	bar.add_child(_pill_btn("运功", 64.0, 36.0, UiKit.JADE_GLOW, func(): trigger("meditate")))
-	bar.add_child(_pill_btn("藏经", 64.0, 36.0, UiKit.GOLD, func(): trigger("panel")))
-	bar.add_child(_pill_btn("丹药", 64.0, 36.0, Color(0.48, 0.92, 0.64), func(): trigger("potion")))
-	bar.add_child(_pill_btn("御剑", 64.0, 36.0, Color(0.84, 0.70, 1.0), func(): trigger("ascend")))
-	bar.add_child(_pill_btn("菜单", 64.0, 36.0, UiKit.GOLD_DIM, func(): trigger("menu")))
+	bar.add_child(_pill_btn("运功", 58.0, 36.0, UiKit.JADE_GLOW, func(): trigger("meditate")))
+	bar.add_child(_pill_btn("御飞", 58.0, 36.0, Color(0.46, 0.88, 1.0), func(): trigger("fly")))
+	bar.add_child(_pill_btn("藏经", 58.0, 36.0, UiKit.GOLD, func(): trigger("panel")))
+	bar.add_child(_pill_btn("丹药", 58.0, 36.0, Color(0.48, 0.92, 0.64), func(): trigger("potion")))
+	bar.add_child(_pill_btn("云海", 58.0, 36.0, Color(0.84, 0.70, 1.0), func(): trigger("ascend")))
+	bar.add_child(_pill_btn("菜单", 58.0, 36.0, UiKit.GOLD_DIM, func(): trigger("menu")))
 
 	# 中下交互/摄魂浮钮
 	_interact_btn = _pill_btn("交互", 250.0, 46.0, UiKit.GOLD_BRIGHT, func(): trigger("interact"))

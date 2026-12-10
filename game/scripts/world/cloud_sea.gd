@@ -16,6 +16,8 @@ var vel := Vector3.ZERO
 var _diving := false
 var _near = null
 var _auto_target = null  # 自动御剑寻路目标浮岛
+var _barrier_cd := 0.0
+var _toast_lbl: Label
 
 
 func _ready() -> void:
@@ -73,7 +75,7 @@ func _build_ui() -> void:
 	root.theme = UiKit.theme()
 	layer.add_child(root)
 
-	# 左上：六界云海玉牌
+	# 左上：六界云海玉牌（显示境界与破界令牌）
 	var hdr_card := UiKit.hud_card(UiKit.GOLD, 10, 14, 10)
 	hdr_card.position = Vector2(20, 16)
 	root.add_child(hdr_card)
@@ -85,7 +87,9 @@ func _build_ui() -> void:
 	hv.add_theme_constant_override("separation", 2)
 	hbox.add_child(hv)
 	hv.add_child(UiKit.title_label("六界云海", 32, UiKit.IVORY))
-	hv.add_child(UiKit.label("御剑纵横六界 · 俯瞰七大异域浮岛", 12, Color(0.84, 0.90, 0.95), false))
+	var pass_cnt := GameState.realm_passes.size()
+	var sub_txt := "%s · 已持破界令 %d 枚 · 高阶界域需境界或破界令方可降落" % [GameState.display_realm(), pass_cnt]
+	hv.add_child(UiKit.label(sub_txt, 12, Color(0.84, 0.90, 0.95), false))
 
 	var help_card := UiKit.hud_card(Color(0.65, 0.56, 0.38, 0.35), 6, 10, 5, Color(0.04, 0.05, 0.09, 0.65))
 	help_card.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
@@ -96,17 +100,26 @@ func _build_ui() -> void:
 	root.add_child(help_card)
 	_help = help_card
 
-	prompt = UiKit.label("", 24, UiKit.GOLD_BRIGHT, true)
+	prompt = UiKit.label("", 22, UiKit.GOLD_BRIGHT, true)
 	prompt.set_anchors_preset(Control.PRESET_CENTER)
-	prompt.position = Vector2(-320, 140)
-	prompt.custom_minimum_size = Vector2(640, 0)
+	prompt.position = Vector2(-380, 136)
+	prompt.custom_minimum_size = Vector2(760, 0)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(prompt)
 
-	# 右上：六界导引玉匣（支持鼠标/触屏一键御剑飞往任意界域浮岛）
+	_toast_lbl = UiKit.label("", 17, Color(1.0, 0.72, 0.48), true)
+	_toast_lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_toast_lbl.offset_left = -380.0
+	_toast_lbl.offset_top = 86.0
+	_toast_lbl.offset_right = 380.0
+	_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	root.add_child(_toast_lbl)
+
+	# 右上：六界导引玉匣（明确标示已开放 / 🔒结界封锁及破界条件）
 	var nav_card := UiKit.hud_card(UiKit.GOLD, 10, 12, 10)
 	nav_card.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	nav_card.offset_left = -252.0
+	nav_card.offset_left = -316.0
 	nav_card.offset_top = 16.0
 	nav_card.offset_right = -18.0
 	root.add_child(nav_card)
@@ -120,13 +133,33 @@ func _build_ui() -> void:
 	nav.add_child(UiKit.divider(UiKit.GOLD_DIM, 1.0))
 	for it in islands:
 		var dd: Dictionary = it["def"]
+		var rid := str(dd["id"])
+		var gate: Dictionary = GameState.can_enter_region(rid)
+		var unlocked := bool(gate["ok"])
 		var entry = it
-		var label_txt := "%s · %s" % [dd["realm"], dd["name"]]
-		var accent := UiKit.realm_color(str(dd["realm"]))
+		var label_txt := ("✦ %s · %s" % [dd["realm"], dd["name"]]) if unlocked else ("🔒 %s · %s（%s）" % [dd["realm"], dd["name"], gate["short"]])
+		var accent := UiKit.realm_color(str(dd["realm"])) if unlocked else Color(0.76, 0.36, 0.34)
 		var btn := UiKit.hud_btn(label_txt, func():
+			var chk: Dictionary = GameState.can_enter_region(rid)
+			if not bool(chk["ok"]):
+				_show_toast("🔒 结界阻挡：" + str(chk["reason"]))
+				GameState.say(str(chk["reason"]), Color(1.0, 0.56, 0.40))
+				return
 			_auto_target = entry
-			GameState.say("御剑飞往【%s·%s】……" % [dd["realm"], dd["name"]], Color(0.7, 0.92, 1.0)), accent, 208, 34)
+			_show_toast("御剑飞往【%s·%s】……" % [dd["realm"], dd["name"]], Color(0.66, 0.94, 1.0))
+			GameState.say("御剑飞往【%s·%s】……" % [dd["realm"], dd["name"]], Color(0.7, 0.92, 1.0)), accent, 274, 34)
 		nav.add_child(btn)
+
+
+func _show_toast(msg: String, col := Color(1.0, 0.72, 0.48)) -> void:
+	if _toast_lbl == null:
+		return
+	_toast_lbl.text = msg
+	_toast_lbl.add_theme_color_override("font_color", col)
+	_toast_lbl.modulate.a = 1.0
+	var tw := _toast_lbl.create_tween()
+	tw.tween_interval(3.4)
+	tw.tween_property(_toast_lbl, "modulate:a", 0.0, 0.8)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -140,6 +173,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if _help:
 		_help.visible = not TouchControls.enabled
+	_barrier_cd = maxf(0.0, _barrier_cd - delta)
+	for it in islands:
+		var rn: Node3D = it.get("ring", null)
+		if rn != null and is_instance_valid(rn) and rn.is_visible_in_tree():
+			rn.rotate_y(0.45 * delta)
 	if _diving:
 		return
 	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
@@ -189,7 +227,7 @@ func _check_islands() -> void:
 	var best := INF
 	for it in islands:
 		var d := flyer.position.distance_to(it["node"].position)
-		var r: float = it["def"]["scale"] * 10.5 + 26.0
+		var r: float = float(it["def"]["scale"]) * 10.5 + 26.0
 		if d < r and d < best:
 			best = d
 			_near = it
@@ -199,21 +237,42 @@ func _check_islands() -> void:
 			touch.set_interact_prompt("")
 		return
 	var dd: Dictionary = _near["def"]
-	if dd["locked"] != "":
-		prompt.text = "%s —— %s" % [dd["name"], dd["locked"]]
+	var rid := str(dd["id"])
+	var gate: Dictionary = GameState.can_enter_region(rid)
+	if not bool(gate["ok"]):
+		prompt.text = "🔒 【%s】%s —— 结界封锁（%s）" % [dd["realm"], dd["name"], gate["short"]]
+		prompt.add_theme_color_override("font_color", Color(1.0, 0.68, 0.46))
 		if touch:
 			touch.set_interact_prompt("")
+		# 撞上结界光罩时柔和弹回，并提示破界条件
+		var dome_r := float(dd["scale"]) * 8.2
+		var off := flyer.position - (_near["node"] as Node3D).position
+		if off.length() < dome_r:
+			var push_dir := off.normalized() if off.length() > 0.1 else Vector3.UP
+			flyer.position = (_near["node"] as Node3D).position + push_dir * (dome_r + 1.5)
+			vel = push_dir * 18.0
+			if _barrier_cd <= 0.0:
+				_barrier_cd = 2.5
+				Fx.ring(flyer.position, Color(1.0, 0.52, 0.34), 6.0, 0.6)
+				_show_toast("🔒 结界弹回：" + str(gate["reason"]))
+				GameState.say(str(gate["reason"]), Color(1.0, 0.56, 0.40))
 	else:
 		var msg := "F 俯冲降落 · 【%s】%s" % [dd["realm"], dd["name"]]
 		prompt.text = "" if TouchControls.enabled else msg
+		prompt.add_theme_color_override("font_color", UiKit.GOLD_BRIGHT)
 		if touch:
 			touch.set_interact_prompt(msg)
 		if TouchControls.action_just_pressed("interact"):
-			dive(dd["id"])
+			dive(rid)
 
 
 func dive(region_id: String) -> void:
 	if _diving:
+		return
+	var gate: Dictionary = GameState.can_enter_region(region_id)
+	if not bool(gate["ok"]):
+		_show_toast("🔒 无法降落：" + str(gate["reason"]))
+		GameState.say(str(gate["reason"]), Color(1.0, 0.56, 0.40))
 		return
 	_diving = true
 	var target := flyer.position

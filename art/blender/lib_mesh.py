@@ -811,18 +811,28 @@ def export_asset(name, out_dir, blend_dir=None):
         os.makedirs(blend_dir, exist_ok=True)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(blend_dir, name + ".blend"), compress=True)
     path = os.path.join(out_dir, name + ".glb")
-    bpy.ops.export_scene.gltf(
+    has_rig = any(o.type == 'ARMATURE' for o in bpy.context.scene.objects)
+    kwargs = dict(
         filepath=path,
         export_format='GLB',
         use_selection=False,
-        export_apply=True,
+        export_apply=not has_rig,
         export_yup=True,
         export_cameras=False,
         export_lights=False,
         export_materials='EXPORT',
-        export_animations=False,
+        export_animations=has_rig,
         export_extras=False,
     )
+    if has_rig:
+        kwargs.update(dict(
+            export_skins=True,
+            export_animation_mode='NLA_TRACKS',
+            export_nla_strips=True,
+            export_anim_slide_to_zero=True,
+            export_optimize_animation_size=False,
+        ))
+    bpy.ops.export_scene.gltf(**kwargs)
     return path
 
 

@@ -83,11 +83,15 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 		parent.add_child(root)
 		root.position = d["pos"] + Vector3(0, 8, 0)
 		var isl := ModelLib.spawn("floating_island")
-		isl.scale = Vector3.ONE * d["scale"]
+		var sc := float(d["scale"])
+		isl.scale = Vector3.ONE * sc
 		root.add_child(isl)
+		var rid := str(d["id"])
+		var gate: Dictionary = GameState.can_enter_region(rid) if with_labels else {"ok": true, "reason": "", "short": ""}
+		var is_locked: bool = (str(d["locked"]) != "") or (with_labels and not bool(gate["ok"]))
 		var itint: Color = d.get("tint", Color(1, 1, 1))
-		if d["locked"] != "":
-			itint = Color(0.75, 0.72, 0.85)
+		if is_locked:
+			itint = itint.lerp(Color(0.56, 0.50, 0.68), 0.45)
 		if itint != Color(1, 1, 1):
 			Toon.set_instance_param(isl, "tint_color", itint)
 		var lm_map := {
@@ -99,33 +103,83 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 			"xianjie": "immortal_arch",
 			"shenjie": "divine_monolith",
 		}
-		var lm_name: String = lm_map.get(str(d["id"]), "")
+		var lm_name: String = lm_map.get(rid, "")
 		if lm_name != "" and ModelLib.has_model(lm_name):
 			var lm := ModelLib.spawn(lm_name)
-			var sc := float(d["scale"])
 			lm.scale = Vector3.ONE * (sc * 0.42)
 			lm.position = Vector3(-sc * 0.5, sc * 0.26, -sc * 0.4)
 			root.add_child(lm)
+
+		# 界域结界光罩（未满足境界/破界令条件的浮岛自动升起封印光罩与旋转符环！）
+		var dome: Node3D = null
+		var ring: MeshInstance3D = null
+		if with_labels:
+			var d_root := Node3D.new()
+			d_root.name = "BarrierDome"
+			d_root.visible = is_locked
+			root.add_child(d_root)
+			var dome_col := Color(0.95, 0.42, 0.32) if rid in ["mojie", "mingjie", "luoxia"] else Color(0.96, 0.78, 0.36)
+			if rid == "shenjie":
+				dome_col = Color(0.76, 0.46, 1.0)
+			var d_mi := MeshInstance3D.new()
+			var sp := SphereMesh.new()
+			var dr := sc * 7.8
+			sp.radius = dr
+			sp.height = dr * 1.85
+			sp.radial_segments = 28
+			sp.rings = 16
+			d_mi.mesh = sp
+			var dm := StandardMaterial3D.new()
+			dm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			dm.cull_mode = BaseMaterial3D.CULL_DISABLED
+			dm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			dm.albedo_color = Color(dome_col.r, dome_col.g, dome_col.b, 0.17)
+			dm.emission_enabled = true
+			dm.emission = dome_col
+			dm.emission_energy_multiplier = 0.85
+			d_mi.material_override = dm
+			d_mi.position.y = sc * 1.4
+			d_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			d_root.add_child(d_mi)
+
+			ring = MeshInstance3D.new()
+			ring.name = "BarrierRing"
+			var tm := TorusMesh.new()
+			tm.inner_radius = dr * 0.96
+			tm.outer_radius = dr * 1.03
+			tm.rings = 40
+			tm.ring_segments = 10
+			ring.mesh = tm
+			ring.material_override = Fx.glow_mat(dome_col)
+			ring.position.y = sc * 1.6
+			ring.rotation_degrees = Vector3(18.0, 0.0, -14.0)
+			ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			d_root.add_child(ring)
+			dome = d_root
+
 		var tw := root.create_tween().set_loops()
 		tw.tween_property(root, "position:y", root.position.y + 2.2, 3.0 + rng.randf()).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(root, "position:y", root.position.y, 3.0 + rng.randf()).set_trans(Tween.TRANS_SINE)
+		var lbl: Label3D = null
 		if with_labels:
 			var l := Label3D.new()
-			var rlm: String = d.get("realm", "")
-			var hint: String = d.get("hint", "")
-			if d["locked"] != "":
-				l.text = "%s\n（%s）" % [d["name"], d["locked"]]
+			var rlm: String = str(d.get("realm", ""))
+			var hint: String = str(d.get("hint", ""))
+			if is_locked:
+				var req_txt: String = str(d["locked"]) if d["locked"] != "" else str(gate.get("short", "结界封锁"))
+				l.text = "🔒【%s】%s\n%s" % [rlm, d["name"], req_txt]
 			else:
 				l.text = "【%s】%s\n%s" % [rlm, d["name"], hint]
 			l.font = UiKit.TITLE_FONT
 			l.font_size = 148
 			l.pixel_size = 0.02
 			l.outline_size = 24
-			l.modulate = Color(1, 0.97, 0.9) if d["locked"] == "" else Color(0.85, 0.85, 0.9)
-			l.outline_modulate = Color(0.12, 0.09, 0.12, 0.85)
+			l.modulate = Color(1.0, 0.76, 0.56) if is_locked else Color(1, 0.97, 0.9)
+			l.outline_modulate = Color(0.12, 0.09, 0.12, 0.88)
 			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			l.position.y = 12.0 * d["scale"] * 0.5 + 12.0
+			l.position.y = 12.0 * sc * 0.5 + 14.0
 			l.no_depth_test = true
 			root.add_child(l)
-		islands.append({"def": d, "node": root})
+			lbl = l
+		islands.append({"def": d, "node": root, "dome": dome, "ring": ring, "label": lbl})
 	return {"islands": islands, "sun": sun}

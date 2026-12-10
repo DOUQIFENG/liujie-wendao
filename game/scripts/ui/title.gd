@@ -131,11 +131,11 @@ func _build_ui() -> void:
 	# 右下版本玉牌
 	var ver_card := UiKit.hud_card(UiKit.GOLD_DIM, 8, 14, 7, Color(0.04, 0.06, 0.10, 0.78))
 	ver_card.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	ver_card.offset_left = -740.0
+	ver_card.offset_left = -800.0
 	ver_card.offset_top = -52.0
 	ver_card.offset_right = -20.0
 	ver_card.offset_bottom = -16.0
-	var ver := UiKit.label("v0.4 史诗重制版 · 640m六界异域地貌 · 心法主动运功 · 品阶功法宝器 · 30套Blender资产", 13, Color(0.94, 0.91, 0.84), false)
+	var ver := UiKit.label("v0.5 骨骼自由版 · 21骨骼真实动画 · 1200m超大六界 · 界内自由御剑/炼丹/劫杀 · 六界破界结界", 13, Color(0.94, 0.91, 0.84), false)
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ver_card.add_child(ver)
 	root.add_child(ver_card)

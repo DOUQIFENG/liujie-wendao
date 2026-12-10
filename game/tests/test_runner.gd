@@ -27,15 +27,17 @@ func _ready() -> void:
 	test_demonic()
 	print("== Save / offline ==")
 	test_save()
+	print("== Six-Realm Gating, Passes, Alchemy & Affinity ==")
+	test_six_realm_gating_and_freedom()
 	print("== Factions ==")
 	test_factions()
-	print("== Combat ==")
+	print("== Combat & Rigged Flight ==")
 	await test_combat()
 	print("== Skills ==")
 	await test_skills()
-	print("== Terrain (640m x 7 Geographies) ==")
+	print("== Terrain (1200m x 7 Geographies) ==")
 	test_terrain()
-	print("== Blender Assets ==")
+	print("== Blender Assets (Rigged Skeleton3D + 21 Animations) ==")
 	test_assets()
 	if failed == 0:
 		print("TESTS PASSED ", passed)
@@ -182,6 +184,8 @@ func test_save() -> void:
 	gs.region_qi_mult = 1.0
 	gs.apply_origin("woodcutter")
 	gs.learn_xinfa("tuna_canpian", true)
+	gs.grant_pass("yaojie_pass")
+	gs.add_affinity("九尾狐仙·苏璃", 30)
 	gs.stage = 2
 	gs.xiuwei = 10.0
 	gs.herbs = 4
@@ -193,6 +197,7 @@ func test_save() -> void:
 	gs.new_game()
 	gs.from_dict(d_idle)
 	check(gs.stage == 2 and gs.herbs == 4 and gs.pills["juqi"] == 2 and gs.origin == "woodcutter" and gs.equipped_xinfa == "tuna_canpian", "roundtrip")
+	check(gs.has_pass("yaojie_pass") and gs.get_affinity("九尾狐仙·苏璃") == 30, "passes and affinity persist")
 	check(is_equal_approx(gs.xiuwei, 10.0), "no offline gain when not meditating")
 	# 打坐运功闭关离线才获得收益
 	gs.meditating = true
@@ -205,6 +210,51 @@ func test_save() -> void:
 	d["saved_at"] = Time.get_unix_time_from_system() - 30.0 * 86400.0
 	gs.from_dict(d)
 	check(gs.xiuwei <= gs.required(), "offline capped")
+
+
+func test_six_realm_gating_and_freedom() -> void:
+	var gs := GameState
+	gs.new_game()
+	# 凡人开局：仅青云山门开放，无法升空入云海，其余六界全部结界封锁！
+	check(not bool(gs.can_ascend_cloud_sea()["ok"]), "mortal cannot ascend to cloud sea")
+	check(bool(gs.can_enter_region("qingyun")["ok"]), "qingyun always unlocked")
+	for locked_id in ["luoxia", "yaojie", "mingjie", "mojie", "xianjie", "shenjie"]:
+		check(not bool(gs.can_enter_region(locked_id)["ok"]), "mortal blocked from %s" % locked_id)
+	# 习得心法：解锁云海御剑与落霞大峡谷，侧界/上界依旧封锁
+	gs.learn_xinfa("qingyun_yinqi", true)
+	check(bool(gs.can_ascend_cloud_sea()["ok"]), "cultivator with xinfa can ascend cloud sea")
+	check(bool(gs.can_enter_region("luoxia")["ok"]), "xinfa unlocks luoxia")
+	check(not bool(gs.can_enter_region("yaojie")["ok"]), "yaojie still locked at 炼气")
+	check(not bool(gs.can_enter_region("mojie")["ok"]), "mojie still locked at 炼气")
+	# 破界令牌提前解锁路径
+	check(gs.grant_pass("yaojie_pass"), "grant yaojie_pass")
+	check(bool(gs.can_enter_region("yaojie")["ok"]), "yaojie_pass unlocks yaojie early")
+	check(gs.grant_pass("xianjie_pass"), "grant xianjie_pass")
+	check(bool(gs.can_enter_region("xianjie")["ok"]), "xianjie_pass unlocks xianjie early")
+	# 魔修直通冥界与魔界
+	gs.realm_idx = 1
+	gs.enter_demonic()
+	check(bool(gs.can_enter_region("mingjie")["ok"]) and bool(gs.can_enter_region("mojie")["ok"]), "demonic path unlocks mingjie & mojie")
+	# 太初神墟终极限制：化神期需神匙，或大乘期强破
+	gs.realm_idx = 4
+	check(not bool(gs.can_enter_region("shenjie")["ok"]), "shenjie needs key at 化神")
+	gs.grant_pass("shenjie_key")
+	check(bool(gs.can_enter_region("shenjie")["ok"]), "化神 + shenjie_key unlocks shenjie")
+	gs.realm_passes.clear()
+	gs.realm_idx = 5
+	check(bool(gs.can_enter_region("shenjie")["ok"]), "大乘期 brute-breaks shenjie barrier")
+	# 随身炼丹自由系统
+	gs.new_game()
+	gs.learn_xinfa("qingyun_yinqi", true)
+	gs.herbs = 10
+	gs.lingshi = 50
+	gs.soul_crystals = 3
+	var r1 := gs.craft_pill("huiyuan")
+	var r2 := gs.craft_pill("juqi")
+	var r3 := gs.craft_pill("guhun")
+	var r4 := gs.craft_pill("blood_pill")
+	check(bool(r1["ok"]) and bool(r2["ok"]) and bool(r3["ok"]) and bool(r4["ok"]), "all 4 portable alchemy recipes succeed")
+	check(gs.herbs == 2 and gs.soul_crystals == 1 and gs.xiuwei > 0.0, "alchemy consumes ingredients and grants xiuwei")
 
 
 func test_factions() -> void:
@@ -256,8 +306,13 @@ func test_combat() -> void:
 	await _frames(5)
 	a.face_dir(Vector3(0, 0, 1), true)
 	b.face_dir(Vector3(0, 0, -1), true)
-	check(a.model.find_child("ArmR", true, false) != null, "model has ArmR")
-	check(a.model.find_child("HandR", true, false) != null, "model has HandR")
+	# 真实 Skeleton3D 绑定 + BoneAttachment3D 武器握持 + 界内自由御剑飞行状态
+	check(a.anim != null and a.anim.is_rigged(), "fighter uses real rigged Skeleton3D + AnimationPlayer")
+	check(a.anim.skeleton.get_bone_count() == 21 and a.anim.skeleton.find_bone("HandR") >= 0, "21-bone humanoid rig with HandR")
+	check(a._hand_attach != null and a._hand_attach.bone_name == "HandR", "weapon attached via BoneAttachment3D on HandR")
+	check(a.start_flight() and a.is_flying(), "in-region free sword flight starts")
+	a.stop_flight()
+	check(not a.is_flying() and a.state == Fighter.S.FREE, "in-region free sword flight stops cleanly")
 	var hp0 := b.hp
 	check(a.hit_arc(2.6, 120.0, 1.0, 10.0, 0.0) == 1, "hit_arc hits target in front")
 	check(b.hp < hp0, "damage applied")
@@ -355,17 +410,19 @@ func test_skills() -> void:
 
 
 func test_terrain() -> void:
-	check(TerrainGen.SIZE == 720.0 and TerrainGen.HALF == 320.0, "640m x 640m world scale")
+	check(TerrainGen.SIZE == 1280.0 and TerrainGen.HALF == 580.0, "1200m x 1200m world scale")
 	check(RegionDefs.REGIONS.size() == 7, "all 7 regions across 6 realms present")
 	var realms := {}
 	var styles := {}
 	var total_npcs := 0
+	var total_opps := 0
 	var bridge_realms := 0
 	for id in RegionDefs.REGIONS:
 		var d: Dictionary = RegionDefs.REGIONS[id]
 		realms[d["realm"]] = true
 		styles[d.get("terrain_style", "mountain_sect")] = true
 		total_npcs += (d["npcs"] as Array).size()
+		total_opps += int(d.get("opps", 0))
 		if not (d.get("bridges", []) as Array).is_empty():
 			bridge_realms += 1
 		var t := TerrainGen.new(d)
@@ -376,6 +433,7 @@ func test_terrain() -> void:
 	check(realms.size() == 6, "all 6 realms covered (人妖冥魔仙神)")
 	check(styles.size() == 7, "all 7 distinct terrain topologies present")
 	check(total_npcs >= 28, "rich named NPCs across 6 realms (got %d)" % total_npcs)
+	check(total_opps >= 112, "112+ outdoor opportunity sites across 1200m worlds (got %d)" % total_opps)
 	check(bridge_realms == 1, "ONLY Mingjie uses river+bridge motif (got %d)" % bridge_realms)
 	# 验证 7 种截然不同的宏观地形特征（彻底告别桥+河套皮）
 	var t_qy := TerrainGen.new(RegionDefs.get_def("qingyun"))
@@ -394,7 +452,17 @@ func test_terrain() -> void:
 	var t_xj := TerrainGen.new(RegionDefs.get_def("xianjie"))
 	check(t_xj.height(0, -175) > 35.0 and t_xj.height(140, 180) < -5.0, "xianjie marble mountain rises high above cloud sea")
 	var t_sj := TerrainGen.new(RegionDefs.get_def("shenjie"))
-	check(t_sj.height(0, 0) > 15.0 and t_sj.height(280, 0) < -30.0, "shenjie cosmic plateau suspended over deep space void")
+	check(t_sj.height(0, 0) > 15.0 and t_sj.height(480, 0) < -30.0, "shenjie cosmic plateau suspended over deep space void")
+
+
+func _find_first_type(n: Node, cls: String) -> Node:
+	if n.get_class() == cls:
+		return n
+	for c in n.get_children():
+		var hit := _find_first_type(c, cls)
+		if hit != null:
+			return hit
+	return null
 
 
 func test_assets() -> void:
@@ -412,10 +480,33 @@ func test_assets() -> void:
 	]
 	for m in expected:
 		check(ModelLib.has_model(m), "glb exists: %s" % m)
+	var req_bones := [
+		"Root", "Hips", "Spine", "Chest", "Neck", "Head", "HairBack",
+		"UpperArmL", "ForearmL", "HandL", "UpperArmR", "ForearmR", "HandR",
+		"ThighL", "ShinL", "FootL", "ThighR", "ShinR", "FootR", "RobeFront", "RobeBack",
+	]
+	var req_clips := [
+		"idle", "run", "jump", "meditate", "fly", "block", "channel", "kneel", "dead",
+		"slash1", "slash2", "slash3", "thrust", "cast", "cast_big", "blood_slash", "claw",
+		"dodge", "stagger", "flinch", "parried",
+	]
 	for ch in ["cultivator_sword", "demon_cultivator"]:
 		var n := ModelLib.spawn(ch)
-		for bone in ["Root", "Hips", "Torso", "Head", "Hair", "ArmL", "HandL", "ArmR", "HandR", "Robe", "LegL", "LegR"]:
-			check(n.find_child(bone, true, false) != null, "%s has %s" % [ch, bone])
+		var skel := _find_first_type(n, "Skeleton3D") as Skeleton3D
+		var ap := _find_first_type(n, "AnimationPlayer") as AnimationPlayer
+		check(skel != null and skel.get_bone_count() == 21, "%s has 21-bone Skeleton3D" % ch)
+		check(ap != null, "%s has AnimationPlayer" % ch)
+		if skel != null:
+			for bn in req_bones:
+				check(skel.find_bone(bn) >= 0, "%s bone %s" % [ch, bn])
+			var skinned := false
+			for c in skel.get_children():
+				if c is MeshInstance3D and (c as MeshInstance3D).skin != null:
+					skinned = true
+			check(skinned, "%s has smooth-skinned MeshInstance3D" % ch)
+		if ap != null:
+			for cl in req_clips:
+				check(ap.has_animation(cl), "%s clip %s" % [ch, cl])
 		n.free()
 	# v0.2 新增：黑市、洗业、流派切换、触控虚拟按键
 	var gs := GameState

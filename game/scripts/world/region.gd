@@ -23,6 +23,9 @@ var altar_pos := Vector3.INF
 var spar_partner: Fighter
 var spar_reward := 10
 var sparring := false
+var _active_spar_npc: Fighter
+var _active_spar_orig_realm := 0
+var _active_spar_orig_stage := 0
 var trial_enemy: Fighter
 var in_trial := false
 var _trib_t := 0.0
@@ -386,9 +389,9 @@ func _build_cloud_sea() -> void:
 	var cy := float(def.get("cloud_sea_y", -10.0))
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(1800.0, 1800.0)
-	pm.subdivide_width = 72
-	pm.subdivide_depth = 72
+	pm.size = Vector2(2200.0, 2200.0)
+	pm.subdivide_width = 56
+	pm.subdivide_depth = 56
 	mi.mesh = pm
 	var sm := ShaderMaterial.new()
 	sm.shader = preload("res://shaders/cloud_sea.gdshader")
@@ -402,19 +405,19 @@ func _build_cloud_sea() -> void:
 	add_child(mi)
 	# 紧贴白玉云台左右两侧翻涌的 3D 立体云涛
 	var puffs := []
-	for i in 72:
+	for i in 48:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var z := _rng.randf_range(-220.0, 210.0)
-		var x := side * _rng.randf_range(38.0, 125.0)
+		var z := _rng.randf_range(-340.0, 280.0)
+		var x := side * _rng.randf_range(42.0, 175.0)
 		var base_asc := clampf((220.0 - z) / 440.0, 0.0, 1.0) * 28.0
 		var y := _rng.randf_range(base_asc + 1.0, base_asc + 12.0)
-		var s := _rng.randf_range(4.2, 8.6)
-		puffs.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s * 1.4, s * 0.75, s)), Vector3(x, y, z)))
+		var s := _rng.randf_range(3.8, 7.6)
+		puffs.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s * 1.35, s * 0.72, s)), Vector3(x, y, z)))
 	_multimesh("cloud_puff", puffs, false)
-	# 远侧凌空悬浮的仙界云岛（衬托身处九重云霄之巅）
+	# 远侧凌空悬浮的仙界云岛（衬托身处九重云霄之巅，御剑可自由环飞）
 	var sky_isls := []
 	for pos_v: Vector3 in [Vector3(-82, 24, 110), Vector3(84, 28, 105), Vector3(-96, 36, 15), Vector3(96, 38, 10), Vector3(-88, 48, -90), Vector3(88, 50, -95)]:
-		sky_isls.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * 1.8), pos_v))
+		sky_isls.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * 1.9), pos_v))
 	_multimesh("floating_island", sky_isls, false)
 
 
@@ -753,13 +756,13 @@ func _build_cosmic_ruins() -> void:
 
 	# 2. 满天悬浮倾斜的反重力巨石与破碎浮空神庙断壁（围绕玩家视野与四周星渊高低错落悬空！）
 	var isl_xforms := []
-	for i in 44:
-		var ang := TAU * float(i) / 44.0 + _rng.randf_range(-0.1, 0.1)
-		var dist := _rng.randf_range(38.0, 235.0)
+	for i in 56:
+		var ang := TAU * float(i) / 56.0 + _rng.randf_range(-0.1, 0.1)
+		var dist := _rng.randf_range(40.0, 385.0)
 		var x := cos(ang) * dist
 		var z := sin(ang) * dist - 10.0
 		var base_y := maxf(ground_y(x, z), 10.0)
-		var h_off := _rng.randf_range(12.0, 56.0)
+		var h_off := _rng.randf_range(12.0, 68.0)
 		if i % 3 == 0:
 			var sc := _rng.randf_range(0.9, 2.4)
 			isl_xforms.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * sc), Vector3(x, base_y + h_off, z)))
@@ -991,18 +994,18 @@ func _build_peaks() -> void:
 		var xf := []
 		for i in n_peaks:
 			var a := TAU * float(i) / float(n_peaks) + _rng.randf_range(-0.15, 0.15)
-			var r := _rng.randf_range(345.0, 465.0)
-			var s := _rng.randf_range(1.6, 3.6)
+			var r := _rng.randf_range(595.0, 775.0)
+			var s := _rng.randf_range(2.2, 4.8)
 			var x := cos(a) * r
 			var z := sin(a) * r
-			xf.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(1.1, 1.8), s)), Vector3(x, ground_y(x, z) - 12.0, z)))
+			xf.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(s, s * _rng.randf_range(1.15, 1.85), s)), Vector3(x, ground_y(x, z) - 14.0, z)))
 		_multimesh("karst_peak", xf)
 	if not def.get("cosmic_ruins", false):
 		var clouds := []
-		for i in 24:
+		for i in 32:
 			var a := _rng.randf() * TAU
-			var r := _rng.randf_range(120.0, 440.0)
-			clouds.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(3.5, 7.0)), Vector3(cos(a) * r, _rng.randf_range(85.0, 140.0), sin(a) * r)))
+			var r := _rng.randf_range(160.0, 680.0)
+			clouds.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(4.2, 8.6)), Vector3(cos(a) * r, _rng.randf_range(105.0, 175.0), sin(a) * r)))
 		_multimesh("cloud_puff", clouds, false)
 
 
@@ -1056,6 +1059,10 @@ func _make_npc(name_: String, pos2: Vector2, yaw_deg: float, team: String, model
 	return f
 
 
+func _npc_talkable(f: Fighter) -> bool:
+	return is_instance_valid(f) and f.is_alive() and f.team == "neutral" and not sparring
+
+
 func _spawn_npcs() -> void:
 	for n in def["npcs"]:
 		var pos: Vector2 = n["pos"]
@@ -1069,29 +1076,29 @@ func _spawn_npcs() -> void:
 				f.defeated.connect(_on_spar_defeated)
 				spar_partner = f
 				spar_reward = int(n.get("reward", 10))
-				interactables.append({"node": f, "r": 3.8, "prompt": func(): return "" if sparring else "F 与%s交谈" % f.display_name, "act": _spar_dialog})
+				interactables.append({"node": f, "r": 3.8, "prompt": func(): return ("F 与%s交谈" % f.display_name) if _npc_talkable(f) else "", "act": _spar_dialog})
 			"merchant":
 				var f2 := _make_npc(n["name"], pos, n["yaw"], "neutral", "cultivator_sword", "", "sword", 0, 0)
 				f2.brain = AIBrain.new({"passive": true})
-				interactables.append({"node": f2, "r": 3.8, "prompt": func(): return "F 坊市·%s" % f2.display_name, "act": _shop_dialog})
+				interactables.append({"node": f2, "r": 3.8, "prompt": func(): return ("F 坊市·%s" % f2.display_name) if _npc_talkable(f2) else "", "act": _shop_dialog})
 			"elder":
 				var f3 := _make_npc(n["name"], pos, n["yaw"], "neutral", "cultivator_sword", "flying_sword", "sword", n["realm"], n["stage"])
 				f3.brain = AIBrain.new({"passive": true})
-				interactables.append({"node": f3, "r": 3.8, "prompt": func(): return "F 拜见%s" % f3.display_name, "act": _elder_dialog})
+				interactables.append({"node": f3, "r": 3.8, "prompt": func(): return ("F 拜见%s" % f3.display_name) if _npc_talkable(f3) else "", "act": func(): _elder_dialog(f3)})
 			"ferryman":
 				var f4 := _make_npc(n["name"], pos, n["yaw"], "neutral", "demon_cultivator", "", "sword", n["realm"], n["stage"])
 				f4.tint = Color(0.65, 0.82, 1.0)
 				f4.brain = AIBrain.new({"passive": true})
-				interactables.append({"node": f4, "r": 4.0, "prompt": func(): return "F 忘川摆渡人（治伤 / 洗业）", "act": _ferryman_dialog})
+				interactables.append({"node": f4, "r": 4.0, "prompt": func(): return "F 忘川摆渡人（治伤 / 洗业 / 引魂）" if _npc_talkable(f4) else "", "act": _ferryman_dialog})
 			"blackmarket":
 				var f5 := _make_npc(n["name"], pos, n["yaw"], "neutral", "demon_cultivator", "demon_blade", "demon", 2, 0)
 				f5.brain = AIBrain.new({"passive": true})
-				interactables.append({"node": f5, "r": 4.0, "prompt": func(): return "F 九幽黑市（丹药 / 魂晶 / 淘宝）", "act": _blackmarket_dialog})
+				interactables.append({"node": f5, "r": 4.0, "prompt": func(): return "F 九幽黑市（丹药 / 破界令 / 淘宝）" if _npc_talkable(f5) else "", "act": _blackmarket_dialog})
 			"herb_merchant":
 				var f6 := _make_npc(n["name"], pos, n["yaw"], "neutral", "cultivator_sword", "", "sword", 1, 2)
 				f6.tint = Color(0.82, 1.0, 0.85)
 				f6.brain = AIBrain.new({"passive": true})
-				interactables.append({"node": f6, "r": 4.0, "prompt": func(): return "F 青丘百草商（灵草 / 丹药）", "act": _herb_merchant_dialog})
+				interactables.append({"node": f6, "r": 4.0, "prompt": func(): return "F 青丘百草商（灵草 / 丹药）" if _npc_talkable(f6) else "", "act": _herb_merchant_dialog})
 			_:
 				var dark_kinds := ["canyon_black", "rebel_yaoxiu", "mengpo", "ghost_broker", "blacksmith", "demon_patriarch"]
 				var is_dark := kind in dark_kinds
@@ -1114,7 +1121,7 @@ func _spawn_npcs() -> void:
 				var n_ref := fn
 				interactables.append({
 					"node": fn, "r": 4.0,
-					"prompt": func(): return "F 与【%s】交谈" % n_ref.display_name,
+					"prompt": func(): return ("F 与【%s】交谈" % n_ref.display_name) if _npc_talkable(n_ref) else "",
 					"act": func(): NpcDialogs.open_npc(k_copy, n_ref, self),
 				})
 
@@ -1151,11 +1158,11 @@ func _spawn_enemy(e: Dictionary, team: String) -> Fighter:
 func _spawn_herbs() -> void:
 	var placed := 0
 	var tries := 0
-	while placed < def["herbs"] and tries < 600:
+	while placed < int(def["herbs"]) and tries < 1400:
 		tries += 1
-		var x := _rng.randf_range(-TerrainGen.HALF * 0.8, TerrainGen.HALF * 0.8)
-		var z := _rng.randf_range(-TerrainGen.HALF * 0.8, TerrainGen.HALF * 0.8)
-		if not terrain.is_scatter_ok(x, z, 0.8):
+		var x := _rng.randf_range(-TerrainGen.HALF * 0.84, TerrainGen.HALF * 0.84)
+		var z := _rng.randf_range(-TerrainGen.HALF * 0.84, TerrainGen.HALF * 0.84)
+		if not terrain.is_scatter_ok(x, z, 0.84):
 			continue
 		placed += 1
 		var herb := _make_herb()
@@ -1167,19 +1174,19 @@ func _spawn_herbs() -> void:
 		interactables.append(entry)
 
 
-## 野外机缘奇遇遗迹（每界 10 处，激发非线性数百种奇遇分支！）
+## 野外机缘奇遇遗迹（每界 16 处，1200m 广袤世界共 112 处野外奇遇！）
 func _spawn_opportunities() -> void:
-	var target_n := int(def.get("opps", 8))
+	var target_n := int(def.get("opps", 16))
 	var placed := 0
 	var tries := 0
 	var sp2: Vector2 = def["spawn"]
-	while placed < target_n and tries < 800:
+	while placed < target_n and tries < 1600:
 		tries += 1
-		var x := _rng.randf_range(-TerrainGen.HALF * 0.78, TerrainGen.HALF * 0.78)
-		var z := _rng.randf_range(-TerrainGen.HALF * 0.78, TerrainGen.HALF * 0.78)
+		var x := _rng.randf_range(-TerrainGen.HALF * 0.82, TerrainGen.HALF * 0.82)
+		var z := _rng.randf_range(-TerrainGen.HALF * 0.82, TerrainGen.HALF * 0.82)
 		if Vector2(x, z).distance_to(sp2) < 28.0:
 			continue
-		if not terrain.is_scatter_ok(x, z, 0.82):
+		if not terrain.is_scatter_ok(x, z, 0.84):
 			continue
 		placed += 1
 		var site := EncounterGen.pick_site(_rng)
@@ -1295,6 +1302,27 @@ func toggle_meditate() -> void:
 		GameState.say("盘坐运功：正在运转 %s（+%.1f修为/秒）" % [GameState.xinfa_label(), GameState.cultivation_rate()], Color(0.55, 0.96, 1.0))
 
 
+func toggle_flight() -> void:
+	if player == null or sparring or in_trial or _ascending:
+		return
+	if player.is_flying():
+		player.stop_flight()
+		GameState.say("收剑落地，回归地面。", Color(0.84, 0.92, 0.98))
+		return
+	if GameState.equipped_xinfa == "":
+		GameState.say("凡躯尚未习得心法，无法御剑飞行！请先拜师、淘货或寻奇遇习得心法。", Color(1.0, 0.72, 0.42))
+		return
+	if player._since_hit < 3.0:
+		GameState.say("刚经历交战，暂无法起剑升空！", Color(1.0, 0.62, 0.48))
+		return
+	if player.state == Fighter.S.MEDITATE:
+		player.stop_meditate()
+	if player.state == Fighter.S.FREE:
+		if player.start_flight():
+			Fx.ring(player.global_position, Color(0.85, 0.42, 1.0) if GameState.demonic else Color(0.55, 0.95, 1.0), 4.5, 0.55)
+			GameState.say("御剑腾空！WASD 翱翔 · Space 上升 · Ctrl 下降 · Shift 疾飞 · V 收剑", Color(0.58, 0.96, 1.0))
+
+
 func open_cultivation_panel() -> void:
 	_open_cultivation_panel()
 
@@ -1310,6 +1338,8 @@ func _process(delta: float) -> void:
 			rn.rotate_y(float(cr["spd"]) * delta)
 	if player == null:
 		return
+	if touch:
+		touch.set_flight_mode(player.is_flying())
 	if hud.is_modal_open():
 		hud.set_prompt("")
 		if touch:
@@ -1327,8 +1357,14 @@ func _process(delta: float) -> void:
 	GameState.region_qi_mult = qi_m
 	if player.state != Fighter.S.MEDITATE and GameState.meditating:
 		GameState.meditating = false
+	# 界域内御剑飞行边界保护（防止飞出 1200m 地形边缘）
+	if player.is_flying():
+		var lim := TerrainGen.HALF - 18.0
+		player.global_position.x = clampf(player.global_position.x, -lim, lim)
+		player.global_position.z = clampf(player.global_position.z, -lim, lim)
+		player.global_position.y = clampf(player.global_position.y, ground_y(player.global_position.x, player.global_position.z) + 0.6, 175.0)
 	# 熔岩海 / 星界虚空跌落保护
-	if def.has("hazard_sea"):
+	if def.has("hazard_sea") and not player.is_flying():
 		var sea_y := float(def.get("water_level", TerrainGen.WATER_LEVEL))
 		if player.global_position.y < sea_y + 0.3:
 			player.global_position = _spawn_point()
@@ -1339,6 +1375,8 @@ func _process(delta: float) -> void:
 		_open_cultivation_panel()
 	elif TouchControls.action_just_pressed("meditate"):
 		toggle_meditate()
+	elif TouchControls.action_just_pressed("fly"):
+		toggle_flight()
 	elif TouchControls.action_just_pressed("menu"):
 		hud.show_pause_menu(func(): Router.go(TITLE))
 	elif TouchControls.action_just_pressed("potion"):
@@ -1402,9 +1440,9 @@ func _use_potion() -> void:
 		player.hp = minf(player.max_hp, player.hp + player.max_hp * 0.4)
 		player.qi = minf(player.max_qi, player.qi + player.max_qi * 0.4)
 		Fx.burst(player.global_position + Vector3(0, 1, 0), Color(0.5, 1.0, 0.6), 1.2, 0.4)
-		GameState.say("服下回元丹，气血真元恢复", Color(0.6, 1, 0.7))
+		GameState.say("服下回元丹，气血真元恢复", Color(0.6, 1.0, 0.7))
 	else:
-		GameState.say("没有回元丹了（可在坊市购买）", Color(1, 0.7, 0.5))
+		GameState.say("没有回元丹了（可在坊市购买或随身炼丹）", Color(1, 0.7, 0.5))
 
 
 # ============================================================
@@ -1441,7 +1479,7 @@ func _spawn_guards(msg: String) -> void:
 
 
 # ============================================================
-# 切磋（策划案 5.3：论道切磋——公平模式，属性拉平，纯比技艺）
+# 切磋与自由沙盒劫杀（任意命名 NPC 皆可论道切磋或强行劫杀！）
 # ============================================================
 func _spar_dialog() -> void:
 	if sparring or spar_partner == null:
@@ -1451,25 +1489,89 @@ func _spar_dialog() -> void:
 
 
 func start_spar() -> void:
-	if spar_partner == null:
+	challenge_npc_spar(spar_partner)
+
+
+func challenge_npc_spar(npc: Fighter) -> void:
+	if npc == null or not is_instance_valid(npc) or sparring or in_trial:
 		return
+	if player.is_flying():
+		player.stop_flight()
 	sparring = true
+	_active_spar_npc = npc
+	_active_spar_orig_realm = npc.realm_idx
+	_active_spar_orig_stage = npc.stage
 	var base := RealmData.stats_for(GameState.realm_idx, GameState.stage)
-	for f in [player, spar_partner]:
+	for f in [player, npc]:
 		f.setup_stats(base)
 		f.spar = true
-	spar_partner.realm_idx = GameState.realm_idx
-	spar_partner.stage = GameState.stage
-	spar_partner.team = "rival"
-	spar_partner.refresh_tag()
-	(spar_partner.brain as AIBrain).passive = false
-	spar_partner.target = player
-	player.target = spar_partner
-	hud.banner("论道切磋", "公平模式 · 点到为止")
+	npc.realm_idx = GameState.realm_idx
+	npc.stage = GameState.stage
+	npc.team = "rival"
+	npc.soul_out_on_defeat = false
+	if npc.weapon_name == "":
+		npc.weapon_name = "demon_blade" if npc.skill_set == "demon" else "flying_sword"
+		npc.attach_weapon_to_hand()
+	npc.refresh_tag()
+	if not npc.defeated.is_connected(_on_spar_defeated):
+		npc.defeated.connect(_on_spar_defeated)
+	if npc.brain is AIBrain:
+		var ai := npc.brain as AIBrain
+		ai.passive = false
+		ai.aggression = 0.65
+		ai.dodge_chance = 0.30
+		ai.block_chance = 0.28
+		ai.skill_chance = 0.34
+	npc.target = player
+	player.target = npc
+	hud.banner("论道切磋 · %s" % npc.display_name, "公平模式 · 点到为止")
 
 
-func _on_spar_defeated(_f: Fighter, _killer: Fighter) -> void:
-	if sparring:
+func attack_npc(npc: Fighter) -> void:
+	if npc == null or not is_instance_valid(npc) or sparring or in_trial:
+		return
+	if player.is_flying():
+		player.stop_flight()
+	GameState.add_karma(65)
+	GameState.add_destiny("肆意劫道")
+	GameState.add_affinity(npc.display_name, -100)
+	npc.team = "rival"
+	npc.spar = false
+	npc.soul_out_on_defeat = true
+	if npc.weapon_name == "":
+		npc.weapon_name = "demon_blade" if npc.skill_set == "demon" else "flying_sword"
+		npc.attach_weapon_to_hand()
+	npc.set_meta("robbed_npc", true)
+	npc.refresh_tag()
+	if not npc.defeated.is_connected(_on_robbed_npc_defeated):
+		npc.defeated.connect(_on_robbed_npc_defeated)
+	if npc.brain is AIBrain:
+		var ai := npc.brain as AIBrain
+		ai.passive = false
+		ai.aggression = 0.78
+		ai.dodge_chance = 0.32
+		ai.block_chance = 0.30
+		ai.skill_chance = 0.40
+		ai.aggro_radius = 50.0
+	npc.target = player
+	player.target = npc
+	hud.banner("暗中劫杀！", "%s 暴怒迎战（业力 +65）" % npc.display_name)
+	if def["safe"] and not _guards_spawned:
+		_spawn_guards("光天化日竟敢在安全区行凶劫道！执法弟子前来缉拿！")
+
+
+func _on_robbed_npc_defeated(f: Fighter, killer: Fighter) -> void:
+	if killer != player or not bool(f.get_meta("robbed_npc", false)):
+		return
+	f.set_meta("robbed_npc", false)
+	var loot_ls := 90 + f.realm_idx * 65
+	GameState.lingshi += loot_ls
+	var drop := EncounterGen.grant_random_loot(region_id, "any", 1)
+	GameState.say("劫杀【%s】得手！掠夺灵石 +%d · %s（可趁魂离摄魂/超度！）" % [f.display_name, loot_ls, drop], Color(1.0, 0.52, 0.45))
+
+
+func _on_spar_defeated(f: Fighter, _killer: Fighter) -> void:
+	if sparring and f == _active_spar_npc:
 		_end_spar(true)
 
 
@@ -1477,22 +1579,33 @@ func _end_spar(player_won: bool) -> void:
 	if not sparring:
 		return
 	sparring = false
-	spar_partner.team = "neutral"
-	spar_partner.spar = false
-	spar_partner.target = null
-	(spar_partner.brain as AIBrain).passive = true
-	spar_partner.setup_stats(RealmData.stats_for(spar_partner.realm_idx, spar_partner.stage))
-	spar_partner.refresh_tag()
+	var partner := _active_spar_npc if is_instance_valid(_active_spar_npc) else spar_partner
+	_active_spar_npc = null
+	if partner and is_instance_valid(partner):
+		partner.team = "neutral"
+		partner.spar = false
+		partner.target = null
+		partner.realm_idx = _active_spar_orig_realm
+		partner.stage = _active_spar_orig_stage
+		if partner.brain is AIBrain:
+			(partner.brain as AIBrain).passive = true
+		partner.setup_stats(RealmData.stats_for(partner.realm_idx, partner.stage))
+		partner.refresh_tag()
 	player.spar = false
 	player.target = null
 	player.setup_stats(GameState.player_stats())
 	if player_won:
 		GameState.lundao_points += spar_reward
-		GameState.add_xiuwei(GameState.required() * 0.15, "论道获胜")
-		hud.banner("论道获胜", "论道积分 +%d" % spar_reward)
-		hud.show_dialog(spar_partner.display_name, "好手段！道友的进境令人佩服。", [["承让"]])
+		if partner and is_instance_valid(partner):
+			GameState.add_affinity(partner.display_name, 12)
+		if GameState.equipped_xinfa != "":
+			GameState.add_xiuwei(GameState.required() * 0.15, "论道获胜")
+		hud.banner("论道获胜", "论道积分 +%d · 好感 +12" % spar_reward)
+		if partner and is_instance_valid(partner):
+			hud.show_dialog(partner.display_name, "好手段！道友的身法与道意令人佩服。", [["承让"]])
 	else:
-		GameState.add_xiuwei(GameState.required() * 0.05, "虽败犹荣")
+		if GameState.equipped_xinfa != "":
+			GameState.add_xiuwei(GameState.required() * 0.05, "虽败犹荣")
 		hud.banner("论道落败", "胜败乃兵家常事")
 
 
@@ -1622,8 +1735,17 @@ func _shop_dialog() -> void:
 			else:
 				gs.say("灵石不足", Color(1, 0.5, 0.4))
 			_shop_dialog()])
+	if not gs.has_pass("luoxia_pass"):
+		var lp := 50 * mult
+		opts.append(["破界令·落霞通行令 %d灵石" % lp, func():
+			if gs.lingshi >= lp:
+				gs.lingshi -= lp
+				gs.grant_pass("luoxia_pass")
+			else:
+				gs.say("灵石不足", Color(1, 0.5, 0.4))
+			_shop_dialog()])
 	opts.append(["离开"])
-	hud.show_dialog("坊市交易", "客官要点什么？\n丹药、入门吐纳心法与法剑皆有售卖！\n聚气丹：立得修为　回元丹：恢复气血真元　固魂丹：治愈魂伤\n\n你的灵石：%d%s" % [gs.lingshi, mark], opts)
+	hud.show_dialog("坊市交易", "客官要点什么？\n丹药、入门吐纳心法、法剑与落霞通行令皆有售卖！\n聚气丹：立得修为　回元丹：恢复气血真元　固魂丹：治愈魂伤\n\n你的灵石：%d%s" % [gs.lingshi, mark], opts)
 
 
 func _blackmarket_dialog() -> void:
@@ -1641,6 +1763,14 @@ func _blackmarket_dialog() -> void:
 	opts.append(["回元丹（2魂晶）", func():
 		GameState.buy_black_market("huiyuan", true)
 		_blackmarket_dialog()])
+	if not gs.has_pass("xianjie_pass"):
+		opts.append(["黑市走私·飞升接引玉符（420灵石，提前破开仙界结界！）", func():
+			if gs.lingshi >= 420:
+				gs.lingshi -= 420
+				gs.grant_pass("xianjie_pass")
+			else:
+				gs.say("灵石不足 420", Color(1, 0.5, 0.4))
+			_blackmarket_dialog()])
 	opts.append(["神秘黑市盲盒（60灵石·可淘高阶心法/功法/宝器）", func():
 		var res := EncounterGen.gamble_mystery_box(region_id, 60, 1)
 		hud.show_dialog("九幽黑市 · 淘宝", res["msg"], [["再来一次", _blackmarket_dialog], ["收手离开"]])])
@@ -1653,7 +1783,7 @@ func _blackmarket_dialog() -> void:
 			gs.say("魂晶不足", Color(1, 0.5, 0.5))
 		_blackmarket_dialog()])
 	opts.append(["离开"])
-	hud.show_dialog("九幽黑市", "桀桀……不管是正道伪君子还是通缉魔头，九幽黑市一视同仁，从不加价！\n更有来路不明的古修遗匣供你淘宝，魔修在九幽魔域修炼还能额外享受魔气滋养（×1.3）。\n\n灵石：%d　魂晶：%d" % [gs.lingshi, gs.soul_crystals], opts)
+	hud.show_dialog("九幽黑市", "桀桀……不管是正道伪君子还是通缉魔头，九幽黑市一视同仁，从不加价！\n更有来路不明的古修遗匣与走私破界玉符供你淘宝，魔修在九幽魔域修炼还能额外享受魔气滋养（×1.3）。\n\n灵石：%d　魂晶：%d" % [gs.lingshi, gs.soul_crystals], opts)
 
 
 func _ferryman_dialog() -> void:
@@ -1678,6 +1808,14 @@ func _ferryman_dialog() -> void:
 		else:
 			gs.say("灵石不足", Color(1, 0.5, 0.4))
 		_ferryman_dialog()])
+	if not gs.has_pass("mojie_pass"):
+		opts.append(["暗购【九幽魔令】（200灵石，可破魔界血煞界壁）", func():
+			if gs.lingshi >= 200:
+				gs.lingshi -= 200
+				gs.grant_pass("mojie_pass")
+			else:
+				gs.say("灵石不足 200", Color(1, 0.5, 0.4))
+			_ferryman_dialog()])
 	opts.append(["离开"])
 	hud.show_dialog("忘川摆渡人", "冥界乃六界魂魄归宿。在此摄魂或超度，收益均额外 ×1.5。\n若身负魂伤或业力过重，老夫可渡你一程。\n\n当前业力：%d　灵石：%d" % [gs.karma, gs.lingshi], opts)
 
@@ -1708,7 +1846,7 @@ func _herb_merchant_dialog() -> void:
 	hud.show_dialog("青丘百草商", "万妖青丘灵气丰沛，满山皆是奇珍灵草！突破缺药的话，尽管来找我。\n\n灵石：%d　灵草：%d" % [gs.lingshi, gs.herbs], opts)
 
 
-func _elder_dialog() -> void:
+func _elder_dialog(elder_npc: Fighter = null) -> void:
 	var gs := GameState
 	var opts := []
 	if not gs.flags.get("lingen_tested", false):
@@ -1718,8 +1856,10 @@ func _elder_dialog() -> void:
 			gs.learn_gongfa("qingyun_sandie", true)
 			gs.pills["huiyuan"] = gs.pills.get("huiyuan", 0) + 2
 			gs.lingshi += 60
-			hud.show_dialog("青云测灵 · 拜入宗门", "测灵石大放异彩——你身具【%s】！\n长老赐下【黄阶·青云引气诀】、【黄阶·青云三叠剑】、回元丹×2 与灵石 60。\n记得按 Z 盘坐运转心法，方能汲取天地灵气！" % gs.lingen_name(), [["拜谢长老"]])])
-	opts.append(["请教六界与修炼之道", func(): hud.show_dialog("传功长老", "太初神陨，化为六界：人界为根，妖、冥、魔三界为侧，仙、神二界居上。按 T 御剑升空，即可于云海飞渡六界。\n\n凡人欲成仙魔，必先觅得【心法】，盘坐运转（Z 键）方生修为；高品阶心法、攻伐功法与宝器散落六界奇人、黑市淘宝与野外遗迹之中，并无定数。", [["弟子谨记"]])])
+			hud.show_dialog("青云测灵 · 拜入宗门", "测灵石大放异彩——你身具【%s】！\n长老赐下【黄阶·青云引气诀】、【黄阶·青云三叠剑】、回元丹×2 与灵石 60。\n记得按 Z 盘坐运转心法，按 V 可于山门自由御剑飞行，按 T 冲破云海探访六界！" % gs.lingen_name(), [["拜谢长老"]])])
+	opts.append(["请教六界破界法则与修炼之道", func(): hud.show_dialog("传功长老", "太初神陨，六界各设天道结界，绝非随意可入：\n· 习得心法方可御剑升空（V 界内自由御剑 / T 登临云海），并踏入【落霞大峡谷】；\n· 【万妖青丘】需筑基期或【青丘妖界符】；【幽冥渡口】需筑基/入魔/魂伤或【幽冥引魂牌】；\n· 【九幽魔域】需金丹/魔修或【九幽魔令】；【上清仙宫】需元婴期或【飞升接引玉符】；\n· 【太初神墟】唯有化神期携【太初神匙】或大乘期大能方可强破星渊！\n\n破界令牌可从黑市密商、野外古遗迹、挚友结缘或斩杀界域首领处获得。", [["弟子谨记"]])])
+	if elder_npc != null and is_instance_valid(elder_npc):
+		opts.append(["⚔ 向长老请教切磋", func(): challenge_npc_spar(elder_npc)])
 	opts.append(["告退"])
 	var greet := "你如今是%s，修为进境%s。" % [gs.display_realm(), "已至瓶颈" if gs.is_bottleneck() else "尚可"]
 	if gs.is_mortal():
@@ -1730,7 +1870,7 @@ func _elder_dialog() -> void:
 
 
 # ============================================================
-# 修炼 / 心法 / 功法 / 宝器 综合面板
+# 修炼 / 心法 / 功法 / 宝器 / 随身炼丹 综合面板
 # ============================================================
 func _open_cultivation_panel() -> void:
 	var gs := GameState
@@ -1755,6 +1895,7 @@ func _open_cultivation_panel() -> void:
 	actions["swap_treasure"] = {"label": "佩戴宝器", "cb": _choose_treasure_dialog,
 		"label_fn": func(): return "佩戴宝器 (%d)" % gs.owned_treasures.size(),
 		"enabled": func(): return gs.owned_treasures.size() > 0}
+	actions["alchemy"] = {"label": "随身炼丹", "cb": _alchemy_dialog}
 	actions["juqi"] = {"label": "服用聚气丹", "cb": func(): gs.use_pill("juqi"),
 		"enabled": func(): return gs.pills.get("juqi", 0) > 0 and not gs.is_bottleneck() and gs.equipped_xinfa != ""}
 	actions["guhun"] = {"label": "服用固魂丹", "cb": func(): gs.use_pill("guhun"),
@@ -1768,11 +1909,34 @@ func _open_cultivation_panel() -> void:
 			hud.show_dialog("回头是岸", "散去魔功将跌落一个大境界，清空全部魂晶与业力。\n确定要回头吗？", [["散功", func(): gs.leave_demonic()], ["再想想"]])}
 	else:
 		actions["demon"] = {"label": "踏入魔道", "cb": func():
-			hud.show_dialog("魔功残卷", "血色魔纹在你识海翻涌……\n\n【所得】运功修炼速度 ×1.5；击败敌人后可【摄魂】吞噬魂魄化为修为与魂晶；解锁噬魂流魔功；九幽黑市开放。\n【代价】业力累积会遭正道通缉围剿；正道坊市拒售；心魔滋生；渡劫天雷更烈。\n\n一念成仙，一念成魔。",
+			hud.show_dialog("魔功残卷", "血色魔纹在你识海翻涌……\n\n【所得】运功修炼速度 ×1.5；击败敌人后可【摄魂】吞噬魂魄化为修为与魂晶；解锁噬魂流魔功；九幽黑市开放，并可直接踏入冥界/魔界。\n【代价】业力累积会遭正道通缉围剿；正道坊市拒售；心魔滋生；渡劫天雷更烈。\n\n一念成仙，一念成魔。",
 				[["踏入魔道", func(): gs.enter_demonic()], ["坚守本心"]]),
 			"enabled": func(): return gs.can_enter_demonic()["ok"],
 			"label_fn": func(): return "踏入魔道" if gs.can_enter_demonic()["ok"] else "入魔（需筑基或魔功）"}
 	hud.show_cultivation_panel(actions)
+
+
+func _alchemy_dialog() -> void:
+	var gs := GameState
+	var opts := [
+		["炼制【回元丹】（灵草×2）", func():
+			var r := gs.craft_pill("huiyuan")
+			hud.show_dialog("随身丹炉", r["msg"], [["继续炼丹", _alchemy_dialog], ["返回", _open_cultivation_panel]])],
+		["炼制【聚气丹】（灵草×3）", func():
+			var r := gs.craft_pill("juqi")
+			hud.show_dialog("随身丹炉", r["msg"], [["继续炼丹", _alchemy_dialog], ["返回", _open_cultivation_panel]])],
+		["炼制【固魂丹】（灵草×3 + 15灵石）", func():
+			var r := gs.craft_pill("guhun")
+			hud.show_dialog("随身丹炉", r["msg"], [["继续炼丹", _alchemy_dialog], ["返回", _open_cultivation_panel]])],
+		["血焰炼丹【噬魂血丹】（魂晶×2 → 立得35%修为，业力+15）", func():
+			var r := gs.craft_pill("blood_pill")
+			hud.show_dialog("血焰丹炉", r["msg"], [["继续炼丹", _alchemy_dialog], ["返回", _open_cultivation_panel]])],
+		["返回", _open_cultivation_panel],
+	]
+	var txt := "随时随地祭出随身灵火炼丹，无需苦守坊市！\n\n当前材料：灵草 ×%d   灵石 %d   魂晶 ×%d\n当前存丹：回元丹 ×%d   聚气丹 ×%d   固魂丹 ×%d" % [
+		gs.herbs, gs.lingshi, gs.soul_crystals,
+		gs.pills.get("huiyuan", 0), gs.pills.get("juqi", 0), gs.pills.get("guhun", 0)]
+	hud.show_dialog("随 身 丹 炉 · 自由炼丹", txt, opts)
 
 
 func _choose_xinfa_dialog() -> void:
@@ -1875,6 +2039,19 @@ func _on_enemy_defeated(f: Fighter, killer: Fighter) -> void:
 		gs.say("%s身上掉落灵草 ×2" % f.display_name, Color(0.6, 1.0, 0.7))
 		var drop := EncounterGen.grant_random_loot(region_id, "any", 1)
 		gs.say("【首领掉落】%s" % drop, Color(1.0, 0.84, 0.4))
+		# 首领必掉下一阶破界令牌！
+		var pass_drop := ""
+		match region_id:
+			"luoxia":
+				pass_drop = "yaojie_pass" if not gs.has_pass("yaojie_pass") else "mingjie_pass"
+			"yaojie", "mingjie":
+				pass_drop = "mojie_pass" if not gs.has_pass("mojie_pass") else "xianjie_pass"
+			"mojie":
+				pass_drop = "xianjie_pass" if not gs.has_pass("xianjie_pass") else "shenjie_key"
+			"xianjie":
+				pass_drop = "shenjie_key"
+		if pass_drop != "":
+			gs.grant_pass(pass_drop)
 	elif randf() < 0.28:
 		var drop2 := EncounterGen.grant_random_loot(region_id, "any", 0)
 		gs.say("【战利奇遇】%s" % drop2, Color(0.72, 0.95, 1.0))
@@ -1968,7 +2145,13 @@ func _mount_sword(f: Fighter) -> void:
 
 
 func _ascend() -> void:
-	if _ascending or player.state != Fighter.S.FREE or sparring or in_trial:
+	if _ascending or sparring or in_trial:
+		return
+	if player.state != Fighter.S.FREE and player.state != Fighter.S.FLYING:
+		return
+	var gate := GameState.can_ascend_cloud_sea()
+	if not bool(gate["ok"]):
+		GameState.say(str(gate["reason"]), Color(1.0, 0.72, 0.42))
 		return
 	if player._since_hit < 4.0:
 		GameState.say("战斗中无法御剑", Color(1, 0.6, 0.5))
