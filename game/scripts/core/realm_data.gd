@@ -13,8 +13,10 @@ const REALMS := [
 	{"id": "huashen", "name": "化神", "demon": "化魔", "base_req": 18000.0, "hp": 2500.0, "qi": 460.0, "atk": 210.0, "def": 120.0, "break_herbs": 24, "break_souls": 32},
 	{"id": "lianxu",  "name": "炼虚", "demon": "炼狱", "base_req": 50000.0, "hp": 4300.0, "qi": 650.0, "atk": 350.0, "def": 200.0, "break_herbs": 32, "break_souls": 44},
 	{"id": "heti",    "name": "合体", "demon": "合魔", "base_req": 130000.0,"hp": 7200.0, "qi": 900.0, "atk": 570.0, "def": 320.0, "break_herbs": 40, "break_souls": 56},
-	{"id": "dacheng", "name": "大乘", "demon": "魔尊", "base_req": 320000.0,"hp": 12000.0,"qi": 1250.0,"atk": 920.0, "def": 520.0, "break_herbs": 50, "break_souls": 70},
-	{"id": "dujie",   "name": "渡劫", "demon": "逆劫", "base_req": 800000.0,"hp": 20000.0,"qi": 1700.0,"atk": 1500.0,"def": 850.0, "break_herbs": 0,  "break_souls": 0},
+	{"id": "dacheng", "name": "大乘", "demon": "魔尊", "base_req": 320000.0,  "hp": 12000.0,"qi": 1250.0,"atk": 920.0,  "def": 520.0,  "break_herbs": 50, "break_souls": 70},
+	{"id": "dujie",   "name": "渡劫", "demon": "逆劫", "base_req": 800000.0,  "hp": 20000.0,"qi": 1700.0,"atk": 1500.0, "def": 850.0,  "break_herbs": 60, "break_souls": 85},
+	{"id": "zhenxian","name": "真仙", "demon": "天魔", "base_req": 2000000.0, "hp": 34000.0,"qi": 2400.0,"atk": 2400.0, "def": 1350.0, "break_herbs": 80, "break_souls": 110},
+	{"id": "taiyi",   "name": "太乙", "demon": "太初", "base_req": 5000000.0, "hp": 58000.0,"qi": 3400.0,"atk": 3800.0, "def": 2100.0, "break_herbs": 0,  "break_souls": 0},
 ]
 
 ## 各阶段所需修为倍率

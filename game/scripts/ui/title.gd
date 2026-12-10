@@ -57,9 +57,9 @@ func _build_ui() -> void:
 		(b as Button).size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		(b as Button).custom_minimum_size = Vector2(260, 48)
 		v.add_child(b)
-	var ver := UiKit.label("M1 核心原型 v0.1 · Godot 4.7 · 模型由 Blender 程序化生成", 14, Color(0.95, 0.96, 0.98), true)
+	var ver := UiKit.label("v0.2 六界全开版 · Godot 4.7 · Blender 程序化建模 · 支持手机触控", 14, Color(0.95, 0.96, 0.98), true)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	ver.position = Vector2(-560, -36)
+	ver.position = Vector2(-620, -36)
 	root.add_child(ver)
 
 

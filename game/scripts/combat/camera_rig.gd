@@ -39,6 +39,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	if follow == null or not is_instance_valid(follow):
 		return
+	var td := TouchControls.consume_look_delta()
+	if td.length_squared() > 0.0:
+		yaw -= td.x * sensitivity * 1.35
+		pitch = clampf(pitch - td.y * sensitivity * 1.15, -1.2, 0.6)
 	var target_pos := follow.global_position + Vector3(0, height, 0)
 	global_position = global_position.lerp(target_pos, 1.0 - exp(-14.0 * delta))
 	var tgt: Node3D = (follow as Fighter).target if follow is Fighter else null

@@ -2,9 +2,9 @@ class_name TerrainGen
 extends RefCounted
 ## 箱庭地形生成：盆地形（四周山壁自然围合区域边界）+ 平台 + 湖泊 + 小径，顶点色着色配合卡通 shader。
 
-const SIZE := 260.0
-const STEP := 2.0
-const HALF := 110.0
+const SIZE := 420.0
+const STEP := 3.0
+const HALF := 180.0
 const WATER_LEVEL := 0.2
 
 var def: Dictionary
@@ -16,19 +16,19 @@ var tint := FastNoiseLite.new()
 func _init(d: Dictionary) -> void:
 	def = d
 	noise.seed = d.get("seed", 1)
-	noise.frequency = 0.011
+	noise.frequency = 0.0085
 	noise.fractal_octaves = 3
 	detail.seed = d.get("seed", 1) + 11
-	detail.frequency = 0.06
+	detail.frequency = 0.045
 	tint.seed = d.get("seed", 1) + 29
-	tint.frequency = 0.03
+	tint.frequency = 0.022
 
 
 func height(x: float, z: float) -> float:
-	var h := 3.0 + noise.get_noise_2d(x, z) * 5.5 + detail.get_noise_2d(x, z) * 0.8
+	var h := 3.0 + noise.get_noise_2d(x, z) * 6.5 + detail.get_noise_2d(x, z) * 0.85
 	var r := Vector2(x, z).length() / HALF
-	var rim := pow(smoothstep(0.6, 1.0, r), 1.6) * 46.0
-	rim *= 0.75 + 0.5 * (noise.get_noise_2d(x * 2.3 + 100.0, z * 2.3) * 0.5 + 0.5)
+	var rim := pow(smoothstep(0.68, 1.0, r), 1.65) * 54.0
+	rim *= 0.75 + 0.5 * (noise.get_noise_2d(x * 2.0 + 100.0, z * 2.0) * 0.5 + 0.5)
 	h += rim
 	var lake: Dictionary = def.get("lake", {})
 	if not lake.is_empty():

@@ -23,8 +23,9 @@ var lingen := 2
 var meditating := false
 var region_qi_mult := 1.0
 
-# ---- 正魔 ----
+# ---- 正魔与流派 ----
 var demonic := false
+var school := "sword"  # "sword" 剑修 | "thunder" 雷法修
 var karma := 0
 var gongde := 0
 var heart_demon := 0.0
@@ -263,16 +264,16 @@ func add_karma(n: int) -> void:
 
 
 ## 摄魂收益（策划案 6.4）。soul_quality: 0 残魂 1 生魂 2 元魂 3 真灵
-func devour_soul(target_realm: int, soul_quality: int, is_mortal := false) -> Dictionary:
+func devour_soul(target_realm: int, soul_quality: int, is_mortal := false, realm_mult := 1.0) -> Dictionary:
 	var diff := realm_idx - target_realm
-	var gain := RealmData.required_xiuwei(target_realm, 1) * (0.18 + 0.08 * soul_quality)
+	var gain := RealmData.required_xiuwei(target_realm, 1) * (0.18 + 0.08 * soul_quality) * realm_mult
 	var karma_gain := 25 + 15 * soul_quality
 	if is_mortal:
 		karma_gain *= 4
 	if diff >= 2:  # 境界差过大：无收益，业力×5
 		gain = 0.0
 		karma_gain *= 5
-	var crystals := 1 + soul_quality
+	var crystals := int(round((1 + soul_quality) * realm_mult))
 	add_xiuwei(gain)
 	soul_crystals += crystals if gain > 0.0 else 0
 	souls_devoured += 1
@@ -285,9 +286,26 @@ func devour_soul(target_realm: int, soul_quality: int, is_mortal := false) -> Di
 
 
 ## 正道超度魂魄
-func purify_soul(target_realm: int) -> void:
-	gongde += 5 + 3 * target_realm
-	add_xiuwei(RealmData.required_xiuwei(target_realm, 0) * 0.06, "超度亡魂")
+func purify_soul(target_realm: int, realm_mult := 1.0) -> void:
+	gongde += int(round((5 + 3 * target_realm) * realm_mult))
+	add_xiuwei(RealmData.required_xiuwei(target_realm, 0) * 0.06 * realm_mult, "超度亡魂")
+
+
+func set_school(s: String) -> void:
+	if s != "sword" and s != "thunder":
+		return
+	school = s
+	say("功法切换为：%s" % ("正道剑修" if s == "sword" else "法修·天雷诀"), Color(0.7, 0.9, 1.0))
+	path_changed.emit()
+	changed.emit()
+	save_game()
+
+
+func wash_karma(amount: int) -> void:
+	karma = maxi(0, karma - amount)
+	heart_demon = maxf(0.0, heart_demon - 20.0)
+	say("忘川涤魂，业力减轻（当前业力 %d）" % karma, Color(0.65, 0.9, 1.0))
+	changed.emit()
 
 
 func _qi_deviation() -> void:
@@ -344,6 +362,29 @@ func buy(item: String) -> bool:
 	return true
 
 
+## 魔界黑市：对魔修不拒售、不加价，亦可用魂晶直接换购
+func buy_black_market(item: String, use_crystal := false) -> bool:
+	if use_crystal:
+		var cost := 2 if item == "huiyuan" else (3 if item == "juqi" else 4)
+		if soul_crystals < cost:
+			say("魂晶不足", Color(0.9, 0.5, 0.8))
+			return false
+		soul_crystals -= cost
+		pills[item] = pills.get(item, 0) + 1
+		say("以 %d 魂晶换得 %s" % [cost, SHOP[item]["name"]], Color(0.85, 0.55, 1.0))
+		changed.emit()
+		return true
+	var price: int = SHOP[item]["price"]
+	if lingshi < price:
+		say("灵石不足", Color(1, 0.5, 0.4))
+		return false
+	lingshi -= price
+	pills[item] = pills.get(item, 0) + 1
+	say("在黑市购得 %s" % SHOP[item]["name"], Color(0.9, 0.75, 0.95))
+	changed.emit()
+	return true
+
+
 func use_pill(item: String) -> bool:
 	if pills.get(item, 0) <= 0:
 		return false
@@ -371,6 +412,7 @@ func new_game() -> void:
 	xiuwei = 0.0
 	lingen = _roll_lingen()
 	demonic = false
+	school = "sword"
 	karma = 0
 	gongde = 0
 	heart_demon = 0.0
@@ -403,8 +445,8 @@ func _roll_lingen() -> int:
 
 func to_dict() -> Dictionary:
 	return {
-		"version": 1, "realm_idx": realm_idx, "stage": stage, "xiuwei": xiuwei, "lingen": lingen,
-		"demonic": demonic, "karma": karma, "gongde": gongde, "heart_demon": heart_demon,
+		"version": 2, "realm_idx": realm_idx, "stage": stage, "xiuwei": xiuwei, "lingen": lingen,
+		"demonic": demonic, "school": school, "karma": karma, "gongde": gongde, "heart_demon": heart_demon,
 		"soul_injury_until": soul_injury_until, "lingshi": lingshi, "herbs": herbs,
 		"soul_crystals": soul_crystals, "pills": pills, "lundao_points": lundao_points,
 		"kills": kills, "souls_devoured": souls_devoured, "flags": flags,
@@ -419,6 +461,7 @@ func from_dict(d: Dictionary) -> void:
 	xiuwei = float(d.get("xiuwei", 0.0))
 	lingen = int(d.get("lingen", 2))
 	demonic = bool(d.get("demonic", false))
+	school = str(d.get("school", "sword"))
 	karma = int(d.get("karma", 0))
 	gongde = int(d.get("gongde", 0))
 	heart_demon = float(d.get("heart_demon", 0.0))

@@ -144,6 +144,12 @@ func _pick_skill(f: Fighter, dist: float) -> int:
 				if dist > 3.0 and dist < 7.0: options.append(i)
 			"wanjian":
 				if dist < 9.0: options.append(i)
+			"leishu":
+				if dist < 15.0: options.append(i)
+			"leidun":
+				if dist < 4.5: options.append(i)
+			"leiyu":
+				if dist < 10.0: options.append(i)
 			"xuesha":
 				if dist < 3.4 and f.hp > f.max_hp * 0.25: options.append(i)
 			"shehun":

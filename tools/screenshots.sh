@@ -33,5 +33,11 @@ run_shot "03_spar_combat"    --scene=region --region=qingyun --newgame --scenari
 run_shot "04_cloud_sea"      --scene=cloud --region=qingyun --newgame --shot-delay=2.5
 run_shot "05_luoxia_sunset"  --scene=region --region=luoxia --newgame --shot-delay=2.5
 run_shot "06_demon_combat"   --scene=region --region=luoxia --newgame --scenario=demon --shot-delay=5.5
+run_shot "07_yaojie_forest"  --scene=region --region=yaojie --newgame --shot-delay=2.5
+run_shot "08_mingjie_styx"   --scene=region --region=mingjie --newgame --shot-delay=2.5
+run_shot "09_mojie_lava"     --scene=region --region=mojie --newgame --shot-delay=2.5
+run_shot "10_xianjie_palace" --scene=region --region=xianjie --newgame --shot-delay=2.5
+run_shot "11_shenjie_ruins"  --scene=region --region=shenjie --newgame --shot-delay=2.5
+run_shot "12_mobile_touch"   --scene=region --region=qingyun --newgame --touch=1 --shot-delay=2.5
 
 echo "==> All screenshots saved in $OUT"

@@ -193,3 +193,25 @@ static func sword_drop(pos: Vector3, color: Color) -> float:
 	tw.tween_property(s, "scale", Vector3.ZERO, 0.2)
 	tw.tween_callback(s.queue_free)
 	return fall
+
+
+## 天雷落柱（渡劫雷劫 / 雷法技能）
+static func lightning_bolt(pos: Vector3, color := Color(0.75, 0.88, 1.0), radius := 0.35) -> void:
+	var mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = radius * 0.65
+	cyl.bottom_radius = radius
+	cyl.height = 38.0
+	cyl.radial_segments = 8
+	mi.mesh = cyl
+	mi.material_override = glow_mat(color)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_root().add_child(mi)
+	mi.global_position = pos + Vector3(0, 19.0, 0)
+	burst(pos + Vector3(0, 0.4, 0), color, 1.8, 0.35)
+	ring(pos, color, 3.6, 0.45)
+	var tw := mi.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(0.05, 1.0, 0.05), 0.32).set_ease(Tween.EASE_IN)
+	tw.tween_property(mi, "transparency", 1.0, 0.32)
+	tw.chain().tween_callback(mi.queue_free)

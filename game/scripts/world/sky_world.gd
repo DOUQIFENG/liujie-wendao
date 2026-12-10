@@ -39,7 +39,7 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 	# 云海
 	var cloud := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(1600, 1600)
+	pm.size = Vector2(2400, 2400)
 	pm.subdivide_width = 180
 	pm.subdivide_depth = 180
 	cloud.mesh = pm
@@ -53,29 +53,29 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 99
 	# 穿云而出的峰林
-	for i in 26:
+	for i in 34:
 		var a := rng.randf() * TAU
-		var r := rng.randf_range(80.0, 520.0)
+		var r := rng.randf_range(95.0, 760.0)
 		var p := ModelLib.spawn("karst_peak")
 		parent.add_child(p)
-		var s := rng.randf_range(0.8, 2.0)
-		p.scale = Vector3(s, s * rng.randf_range(0.8, 1.4), s)
+		var s := rng.randf_range(0.9, 2.3)
+		p.scale = Vector3(s, s * rng.randf_range(0.85, 1.5), s)
 		p.position = Vector3(cos(a) * r, -40.0, sin(a) * r)
 		p.rotation.y = rng.randf() * TAU
-	for i in 18:
+	for i in 24:
 		var c := ModelLib.spawn("cloud_puff")
 		parent.add_child(c)
-		c.scale = Vector3.ONE * rng.randf_range(2.0, 5.0)
-		c.position = Vector3(rng.randf_range(-450, 450), rng.randf_range(10, 60), rng.randf_range(-450, 450))
-	# 远方仙宫剪影（仙界的远景暗示）
+		c.scale = Vector3.ONE * rng.randf_range(2.4, 5.8)
+		c.position = Vector3(rng.randf_range(-650, 650), rng.randf_range(12, 78), rng.randf_range(-650, 650))
+	# 远方仙宫剪影（上界天庭远景）
 	var palace := ModelLib.spawn("pavilion")
 	parent.add_child(palace)
-	palace.scale = Vector3.ONE * 14.0
-	palace.position = Vector3(60, 90, -640)
+	palace.scale = Vector3.ONE * 16.0
+	palace.position = Vector3(60, 115, -760)
 	var base := ModelLib.spawn("floating_island")
 	parent.add_child(base)
-	base.scale = Vector3.ONE * 11.0
-	base.position = Vector3(60, 80, -640)
+	base.scale = Vector3.ONE * 12.0
+	base.position = Vector3(60, 102, -760)
 
 	var islands := []
 	for d in RegionDefs.ISLANDS:
@@ -85,22 +85,30 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 		var isl := ModelLib.spawn("floating_island")
 		isl.scale = Vector3.ONE * d["scale"]
 		root.add_child(isl)
+		var itint: Color = d.get("tint", Color(1, 1, 1))
 		if d["locked"] != "":
-			Toon.set_instance_param(isl, "tint_color", Color(0.75, 0.72, 0.85))
+			itint = Color(0.75, 0.72, 0.85)
+		if itint != Color(1, 1, 1):
+			Toon.set_instance_param(isl, "tint_color", itint)
 		var tw := root.create_tween().set_loops()
-		tw.tween_property(root, "position:y", root.position.y + 2.0, 3.0 + rng.randf()).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(root, "position:y", root.position.y + 2.2, 3.0 + rng.randf()).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(root, "position:y", root.position.y, 3.0 + rng.randf()).set_trans(Tween.TRANS_SINE)
 		if with_labels:
 			var l := Label3D.new()
-			l.text = d["name"] + ("\n（%s）" % d["locked"] if d["locked"] != "" else "")
+			var rlm: String = d.get("realm", "")
+			var hint: String = d.get("hint", "")
+			if d["locked"] != "":
+				l.text = "%s\n（%s）" % [d["name"], d["locked"]]
+			else:
+				l.text = "【%s】%s\n%s" % [rlm, d["name"], hint]
 			l.font = UiKit.TITLE_FONT
-			l.font_size = 160
+			l.font_size = 148
 			l.pixel_size = 0.02
 			l.outline_size = 24
 			l.modulate = Color(1, 0.97, 0.9) if d["locked"] == "" else Color(0.85, 0.85, 0.9)
-			l.outline_modulate = Color(0.15, 0.1, 0.1, 0.8)
+			l.outline_modulate = Color(0.12, 0.09, 0.12, 0.85)
 			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			l.position.y = 12.0 * d["scale"] * 0.5 + 10.0
+			l.position.y = 12.0 * d["scale"] * 0.5 + 12.0
 			l.no_depth_test = true
 			root.add_child(l)
 		islands.append({"def": d, "node": root})

@@ -14,6 +14,11 @@ const COMBOS := {
 		{"anim": "blood_slash", "len": 0.55, "hit": 0.25, "range": 3.0, "angle": 160.0, "mult": 1.25, "poise": 26.0, "roll": 0.5},
 		{"anim": "slash3", "len": 0.7, "hit": 0.34, "range": 3.2, "angle": 90.0, "mult": 1.8, "poise": 45.0, "roll": 1.45, "lunge": 6.5},
 	],
+	"thunder": [
+		{"anim": "slash1", "len": 0.44, "hit": 0.18, "range": 2.8, "angle": 135.0, "mult": 0.95, "poise": 20.0, "roll": -0.35},
+		{"anim": "slash2", "len": 0.44, "hit": 0.18, "range": 2.9, "angle": 145.0, "mult": 1.1, "poise": 22.0, "roll": 0.35},
+		{"anim": "slash3", "len": 0.62, "hit": 0.28, "range": 3.2, "angle": 110.0, "mult": 1.55, "poise": 38.0, "roll": 1.2, "lunge": 5.0},
+	],
 }
 
 const SKILLS := {
@@ -21,6 +26,11 @@ const SKILLS := {
 		{"id": "jianqi", "name": "剑气斩", "qi": 15.0, "cd": 3.0, "desc": "挥出一道剑气，远程伤害"},
 		{"id": "yujian", "name": "御剑突刺", "qi": 22.0, "cd": 6.0, "desc": "人剑合一向前突进，大幅削减护体"},
 		{"id": "wanjian", "name": "万剑归宗", "qi": 50.0, "cd": 18.0, "desc": "召唤飞剑自天而降，范围连续打击"},
+	],
+	"thunder": [
+		{"id": "leishu", "name": "落雷术", "qi": 16.0, "cd": 3.2, "desc": "召引九霄落雷，精准劈击目标"},
+		{"id": "leidun", "name": "护身雷盾", "qi": 22.0, "cd": 7.0, "desc": "雷光震退周身敌人并瞬间恢复护体"},
+		{"id": "leiyu", "name": "九天雷狱", "qi": 48.0, "cd": 16.0, "desc": "召唤连环天雷轰击范围敌人"},
 	],
 	"demon": [
 		{"id": "xuesha", "name": "血煞斩", "hp_pct": 0.06, "cd": 3.0, "desc": "以血换伤：消耗自身气血，重斩并吸血"},
@@ -39,7 +49,11 @@ static func skills_for(set_name: String) -> Array:
 
 
 static func color_for(set_name: String) -> Color:
-	return Color(0.55, 0.9, 1.0) if set_name == "sword" else Color(0.75, 0.25, 0.95)
+	if set_name == "demon":
+		return Color(0.75, 0.25, 0.95)
+	if set_name == "thunder":
+		return Color(0.72, 0.85, 1.0)
+	return Color(0.55, 0.9, 1.0)
 
 
 static func execute(f: Fighter, id: String) -> void:
@@ -61,6 +75,31 @@ static func execute(f: Fighter, id: String) -> void:
 			var rain := func(): _sword_rain(f, center)
 			var ringfx := func(): Fx.ring(center, Color(0.55, 0.9, 1.0), 4.5, 0.8)
 			f.begin_action("skill", "cast_big", 1.2, [[0.3, ringfx], [0.6, rain]])
+		"leishu":
+			var tgt_pos := f.global_position + f.forward() * 6.0
+			if f.target and is_instance_valid(f.target) and f.global_position.distance_to(f.target.global_position) < 16.0:
+				tgt_pos = f.target.global_position
+			var strike := func():
+				Fx.lightning_bolt(tgt_pos, Color(0.7, 0.86, 1.0), 0.32)
+				for o in f.hostiles_in_radius(tgt_pos, 2.8):
+					o.take_hit(f, 1.85, 36.0, (o.global_position - tgt_pos).normalized(), 4.5)
+			f.begin_action("skill", "cast_big", 0.55, [[0.22, strike]])
+		"leidun":
+			var burst_cb := func():
+				f.poise = f.max_poise
+				f.invuln = 0.25
+				Fx.ring(f.global_position, Color(0.72, 0.88, 1.0), 4.6, 0.55)
+				Fx.burst(f.global_position + Vector3(0, 1.1, 0), Color(0.72, 0.88, 1.0), 1.6, 0.35)
+				for o in f.hostiles_in_radius(f.global_position, 4.4):
+					o.take_hit(f, 1.25, 42.0, (o.global_position - f.global_position).normalized(), 9.0)
+			f.begin_action("skill", "cast_big", 0.5, [[0.15, burst_cb]])
+		"leiyu":
+			var center2 := f.global_position + f.forward() * 5.0
+			if f.target and is_instance_valid(f.target) and f.global_position.distance_to(f.target.global_position) < 16.0:
+				center2 = f.target.global_position
+			var storm := func(): _thunder_storm(f, center2)
+			var warn := func(): Fx.ring(center2, Color(0.75, 0.88, 1.0), 5.0, 0.8)
+			f.begin_action("skill", "cast_big", 1.1, [[0.25, warn], [0.5, storm]])
 		"xuesha":
 			var slash := func():
 				Fx.slash_arc(f.visual, Color(0.9, 0.12, 0.2), 0.4, 3.6, 1.0, 0.3)
@@ -127,3 +166,18 @@ static func _soul_domain_tick(f: Fighter) -> void:
 			total += before - o.hp
 			Fx.soul_stream(o.global_position, f, Color(0.7, 0.35, 1.0), 1)
 	f.hp = minf(f.max_hp, f.hp + total * 0.4)
+
+
+static func _thunder_storm(f: Fighter, center: Vector3) -> void:
+	var tree := f.get_tree()
+	for i in 5:
+		if not is_instance_valid(f):
+			return
+		var p := center + Vector3(randf_range(-3.0, 3.0), 0, randf_range(-3.0, 3.0))
+		if i == 0:
+			p = center
+		Fx.lightning_bolt(p, Color(0.75, 0.88, 1.0), 0.36)
+		for o in f.hostiles_in_radius(p, 2.5):
+			o.take_hit(f, 0.9, 18.0, (o.global_position - p).normalized(), 3.5)
+		if i < 4:
+			await tree.create_timer(0.18).timeout

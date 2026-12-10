@@ -15,11 +15,13 @@ func think(f: Fighter, _delta: float) -> Dictionary:
 	if not input_enabled:
 		return {}
 	var v := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if TouchControls.move_vec.length() > v.length():
+		v = TouchControls.move_vec
 	var move := rig.flat_basis() * Vector3(v.x, 0, v.y)
 	move.y = 0
 	if move.length() > 1.0:
 		move = move.normalized()
-	if Input.is_action_just_pressed("lock_on"):
+	if TouchControls.action_just_pressed("lock_on"):
 		if f.target:
 			f.target = null
 		else:
@@ -27,14 +29,14 @@ func think(f: Fighter, _delta: float) -> Dictionary:
 	var intent := {
 		"move": move,
 		"run": true,
-		"attack": Input.is_action_just_pressed("attack"),
-		"block": Input.is_action_pressed("block"),
-		"dodge": Input.is_action_just_pressed("dodge"),
-		"jump": Input.is_action_just_pressed("jump"),
+		"attack": TouchControls.action_just_pressed("attack"),
+		"block": TouchControls.action_pressed("block"),
+		"dodge": TouchControls.action_just_pressed("dodge"),
+		"jump": TouchControls.action_just_pressed("jump"),
 		"skill": -1,
 	}
 	for i in 3:
-		if Input.is_action_just_pressed("skill_%d" % (i + 1)):
+		if TouchControls.action_just_pressed("skill_%d" % (i + 1)):
 			intent["skill"] = i
 	if f.target and f.global_position.distance_to(f.target.global_position) < 15.0:
 		intent["face"] = f.target.global_position - f.global_position

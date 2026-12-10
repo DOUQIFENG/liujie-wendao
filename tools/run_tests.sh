@@ -32,11 +32,17 @@ echo "== 场景冒烟测试"
 smoke() { local name=$1; shift; timeout 120 "$GODOT" --headless --path . -- "$@" 2>&1 | check_log "$name"; }
 smoke "标题" --scene=title --quit-after=3
 smoke "云海" --scene=cloud --quit-after=4
-smoke "青云山门" --scene=region --region=qingyun --newgame --quit-after=5
-smoke "论道切磋" --scene=region --region=qingyun --newgame --scenario=spar --quit-after=30
-smoke "心境试炼" --scene=region --region=qingyun --newgame --scenario=trial --quit-after=40
-smoke "落霞谷战斗(正道)" --scene=region --region=luoxia --newgame --scenario=fight --quit-after=40
-smoke "落霞谷战斗(魔修摄魂)" --scene=region --region=luoxia --newgame --scenario=demon --quit-after=40
+smoke "青云山门(人界)" --scene=region --region=qingyun --newgame --quit-after=4
+smoke "万妖青丘(妖界)" --scene=region --region=yaojie --newgame --quit-after=4
+smoke "幽冥渡口(冥界)" --scene=region --region=mingjie --newgame --quit-after=4
+smoke "九幽魔域(魔界)" --scene=region --region=mojie --newgame --quit-after=4
+smoke "上清仙宫(仙界)" --scene=region --region=xianjie --newgame --quit-after=4
+smoke "太初神墟(神界)" --scene=region --region=shenjie --newgame --quit-after=4
+smoke "手机触控模式" --scene=region --region=qingyun --newgame --touch=1 --quit-after=4
+smoke "论道切磋" --scene=region --region=qingyun --newgame --scenario=spar --quit-after=26
+smoke "心境试炼(天雷渡劫)" --scene=region --region=qingyun --newgame --scenario=trial --quit-after=30
+smoke "落霞谷战斗(正道)" --scene=region --region=luoxia --newgame --scenario=fight --quit-after=36
+smoke "落霞谷战斗(魔修摄魂)" --scene=region --region=luoxia --newgame --scenario=demon --quit-after=36
 
 if [ $FAIL -eq 0 ]; then echo "ALL GREEN"; else echo "SOME CHECKS FAILED"; fi
 exit $FAIL

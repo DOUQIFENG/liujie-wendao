@@ -35,6 +35,8 @@ func _ready() -> void:
 	shot_delay = float(args.get("shot-delay", "4"))
 	quit_after = float(args.get("quit-after", "-1"))
 	cam_spec = args.get("cam", "")
+	if args.has("touch"):
+		TouchControls.set_enabled(args["touch"] != "0")
 	if args.has("newgame"):
 		GameState.new_game()
 		GameState.flags["intro_done"] = true

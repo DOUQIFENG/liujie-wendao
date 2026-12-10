@@ -273,7 +273,7 @@ func test_combat() -> void:
 
 
 func test_skills() -> void:
-	for set_name in ["sword", "demon"]:
+	for set_name in ["sword", "thunder", "demon"]:
 		var a := _fighter("player", Vector3(0, 0.1, 0), set_name)
 		var b := _fighter("demon", Vector3(0, 0.1, 3.5), "demon")
 		b.setup_stats({"hp": 99999.0, "qi": 100.0, "atk": 10.0, "def": 10.0})
@@ -298,14 +298,18 @@ func test_skills() -> void:
 
 
 func test_terrain() -> void:
+	check(RegionDefs.REGIONS.size() == 7, "all 7 regions across 6 realms present")
+	var realms := {}
 	for id in RegionDefs.REGIONS:
 		var d: Dictionary = RegionDefs.REGIONS[id]
+		realms[d["realm"]] = true
 		var t := TerrainGen.new(d)
 		var s: Vector2 = d["spawn"]
 		var f0: Dictionary = d["flats"][0]
 		check(absf(t.height(f0["pos"].x, f0["pos"].y) - f0["h"]) < 0.01, "%s flat height" % id)
 		check(t.height(0, TerrainGen.HALF * 0.98) > 25.0, "%s rim walls" % id)
 		check(t.zone_at(s.x, s.y) != "lake", "%s spawn not in lake" % id)
+	check(realms.size() == 6, "all 6 realms covered (人妖冥魔仙神)")
 
 
 func test_assets() -> void:
@@ -322,3 +326,22 @@ func test_assets() -> void:
 		for bone in ["Root", "Hips", "Torso", "Head", "Hair", "ArmL", "HandL", "ArmR", "HandR", "Robe", "LegL", "LegR"]:
 			check(n.find_child(bone, true, false) != null, "%s has %s" % [ch, bone])
 		n.free()
+	# v0.2 新增：黑市、洗业、流派切换、触控虚拟按键
+	var gs := GameState
+	gs.new_game()
+	gs.realm_idx = 1
+	gs.enter_demonic()
+	gs.soul_crystals = 5
+	gs.karma = 200
+	check(gs.buy_black_market("huiyuan", true) and gs.soul_crystals == 3, "black market crystal trade")
+	gs.wash_karma(120)
+	check(gs.karma == 80, "underworld wash karma")
+	gs.set_school("thunder")
+	check(gs.school == "thunder", "school switch thunder")
+	TouchControls.reset()
+	TouchControls.trigger("attack")
+	check(TouchControls.consume_pressed("attack"), "touch trigger consumed once")
+	check(not TouchControls.consume_pressed("attack"), "touch trigger cleared after consume")
+	TouchControls.set_held("block", true)
+	check(TouchControls.is_held("block"), "touch hold state")
+	TouchControls.reset()
