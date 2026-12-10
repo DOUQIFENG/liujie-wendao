@@ -980,6 +980,26 @@ class _MiniRadar extends Control:
 		var scale_m := (rad - 8.0) / 680.0  # 覆盖 2400m 超大世界 680m 探测半径
 		var rnode := hud.region_ref
 
+		# 野外 24 处微型景观聚点（淡玉小三角）与 28 处宝箱/矿脉/古碑（浅金小点）
+		if rnode and "scenic_spots" in rnode:
+			for sp_item in rnode.scenic_spots:
+				var s3: Vector3 = sp_item["pos"]
+				var dsp_s := Vector2(s3.x - pp.x, s3.z - pp.z) * scale_m
+				if dsp_s.length() > rad - 7.0:
+					continue
+				var sc_c := c + dsp_s
+				var tri := PackedVector2Array([sc_c + Vector2(0, -2.8), sc_c + Vector2(2.6, 2.2), sc_c + Vector2(-2.6, 2.2)])
+				draw_colored_polygon(tri, Color(0.62, 0.90, 0.68, 0.78))
+		if rnode and "world_treasures" in rnode:
+			for wt in rnode.world_treasures:
+				if wt.get("used", false):
+					continue
+				var w3: Vector3 = wt["pos"]
+				var dwt := Vector2(w3.x - pp.x, w3.z - pp.z) * scale_m
+				if dwt.length() > rad - 7.0:
+					continue
+				draw_rect(Rect2(c + dwt - Vector2(1.8, 1.8), Vector2(3.6, 3.6)), Color(1.0, 0.88, 0.42, 0.78))
+
 		# 2400m 子区域地标（金色方块）
 		if rnode and "pois" in rnode:
 			for p in rnode.pois:

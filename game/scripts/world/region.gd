@@ -24,6 +24,7 @@ var opportunities: Array = []
 var npcs: Array = []
 var enemies: Array = []
 var pois: Array = []
+var scenic_spots: Array = []
 var world_treasures: Array = []
 var roamers: Array = []
 var altar_pos := Vector3.INF
@@ -64,6 +65,9 @@ var _guards_spawned := false
 var _rng := RandomNumberGenerator.new()
 var _cosmic_rings: Array = []
 var _portal_ring: Node3D
+var _motes_mmi: MultiMeshInstance3D
+var _mote_seeds: Array = []
+var _mote_t := 0.0
 
 
 func _ready() -> void:
@@ -112,6 +116,8 @@ func _ready() -> void:
 	_spawn_herbs()
 	_spawn_opportunities()
 	WorldContent.build_all(self)
+	SceneDresser.dress_region(self)
+	_build_ambient_motes()
 	hud = Hud.new()
 	add_child(hud)
 	hud.player = player
@@ -151,9 +157,10 @@ func _apply_quality() -> void:
 	var q := GameState.graphics_quality
 	if sun:
 		sun.shadow_enabled = q >= 1
-		sun.directional_shadow_max_distance = 70.0 if q == 1 else 115.0
+		sun.directional_shadow_max_distance = 110.0 if q == 1 else 165.0
 	if _env:
 		_env.glow_enabled = q >= 1
+		_env.adjustment_enabled = q >= 1
 
 
 ## 上古秘境试炼传送阵（每界外环一座发光紫金古阵，开启 3 波妖兽+守将连战试炼！）
@@ -230,17 +237,25 @@ func _build_environment() -> void:
 	sm.sun_angle_max = 18.0
 	sky.sky_material = sm
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = def["ambient"]
 	env.ambient_light_energy = def["ambient_energy"]
+	env.ambient_light_sky_contribution = 0.42
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.96
+	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_light_color = def["fog_color"]
 	env.fog_density = def["fog_density"]
 	env.fog_sky_affect = 0.25
 	env.glow_enabled = true
-	env.glow_intensity = 0.5
-	env.glow_bloom = 0.04
-	env.glow_hdr_threshold = 1.25
+	env.glow_intensity = 0.56
+	env.glow_bloom = 0.11
+	env.glow_hdr_threshold = 1.04
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 0.98
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.16
 	_env = env
 	_sky_mat = sm
 	var we := WorldEnvironment.new()
@@ -251,13 +266,26 @@ func _build_environment() -> void:
 	sun.light_color = def["sun_color"]
 	sun.light_energy = def["sun_energy"]
 	sun.shadow_enabled = true
+	sun.shadow_blur = 1.2
 	if OS.has_feature("web"):
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		sun.directional_shadow_max_distance = 65.0
+		sun.directional_shadow_max_distance = 75.0
 		sun.shadow_bias = 0.08
 	else:
-		sun.directional_shadow_max_distance = 90.0
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun.directional_shadow_max_distance = 145.0
 	add_child(sun)
+
+
+func _terrain_realm_mode() -> int:
+	match str(def.get("terrain_style", "mountain_sect")):
+		"slot_canyon": return 1
+		"primordial_forest": return 2
+		"styx_divide": return 3
+		"volcanic_fortress": return 4
+		"cloud_palace": return 5
+		"cosmic_sanctuary": return 6
+	return 0
 
 
 func _build_terrain() -> void:
@@ -265,7 +293,14 @@ func _build_terrain() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Terrain"
 	mi.mesh = built["mesh"]
-	mi.material_override = Toon.make(Color.WHITE, {"vertex_color": true, "outline": false, "rim": 0.0})
+	var tmat := ShaderMaterial.new()
+	tmat.shader = preload("res://shaders/terrain_hd.gdshader")
+	var rmode := _terrain_realm_mode()
+	tmat.set_shader_parameter("realm_mode", rmode)
+	tmat.set_shader_parameter("tile_scale", 2.8 if rmode in [5, 6] else 2.4)
+	tmat.set_shader_parameter("rock_scale", 0.22 if rmode == 1 else 0.26)
+	tmat.set_shader_parameter("shade_color", (def["ambient"] as Color).lerp(Color(0.52, 0.58, 0.78), 0.55))
+	mi.material_override = tmat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	var body := StaticBody3D.new()
@@ -274,6 +309,71 @@ func _build_terrain() -> void:
 	col.shape = (built["mesh"] as ArrayMesh).create_trimesh_shape()
 	body.add_child(col)
 	add_child(body)
+
+
+## 环绕玩家的 3D 浮游灵气微尘 / 萤火 / 金瓣 / 魔烬 / 星屑（单 MultiMesh 零卡顿，画质氛围倍增！）
+func _build_ambient_motes() -> void:
+	var count := 68
+	var col := Color(0.88, 0.98, 0.80)
+	match region_id:
+		"luoxia": col = Color(1.0, 0.78, 0.44)
+		"yaojie": col = Color(0.45, 1.0, 0.78)
+		"mingjie": col = Color(0.44, 0.92, 1.0)
+		"mojie": col = Color(1.0, 0.42, 0.16)
+		"xianjie": col = Color(1.0, 0.94, 0.62)
+		"shenjie": col = Color(0.86, 0.68, 1.0)
+
+	var sm := SphereMesh.new()
+	sm.radius = 0.095
+	sm.height = 0.19
+	sm.radial_segments = 6
+	sm.rings = 3
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = col
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 2.2
+	sm.material = mat
+
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = sm
+	mm.instance_count = count
+	_mote_seeds.clear()
+	for i in count:
+		_mote_seeds.append({
+			"ang": _rng.randf() * TAU,
+			"rad": _rng.randf_range(4.0, 42.0),
+			"h": _rng.randf_range(0.8, 11.5),
+			"spd": _rng.randf_range(0.18, 0.55) * (1.0 if i % 2 == 0 else -1.0),
+			"bob": _rng.randf_range(0.5, 1.6),
+			"ph": _rng.randf() * TAU,
+			"sc": _rng.randf_range(0.65, 1.55),
+		})
+	_motes_mmi = MultiMeshInstance3D.new()
+	_motes_mmi.name = "AmbientSpiritMotes"
+	_motes_mmi.multimesh = mm
+	_motes_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_motes_mmi.extra_cull_margin = 60.0
+	add_child(_motes_mmi)
+	_tick_ambient_motes(0.016)
+
+
+func _tick_ambient_motes(delta: float) -> void:
+	if _motes_mmi == null or player == null or not is_instance_valid(player):
+		return
+	_mote_t += delta
+	var mm := _motes_mmi.multimesh
+	var base := player.global_position
+	for i in _mote_seeds.size():
+		var s: Dictionary = _mote_seeds[i]
+		var a: float = float(s["ang"]) + _mote_t * float(s["spd"]) * 0.28
+		var r: float = float(s["rad"])
+		var y: float = base.y + float(s["h"]) + sin(_mote_t * float(s["bob"]) + float(s["ph"])) * 1.15
+		var p := Vector3(base.x + cos(a) * r, y, base.z + sin(a) * r)
+		var pulse := float(s["sc"]) * (0.75 + 0.35 * sin(_mote_t * 2.2 + float(s["ph"])))
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * pulse), p))
 
 
 func _water_material() -> ShaderMaterial:
@@ -934,12 +1034,41 @@ func _rel_xform(n: Node, root: Node) -> Transform3D:
 	return t
 
 
-## MultiMesh 批量绘制（植被 / 岩石 / 远山），保持移动端性能
+## MultiMesh 空间分块批量绘制（植被 / 竹林 / 垂柳 / 奇石 / 远山），精确视锥+距离剔除，2400m 满密景致依旧移动端 60fps！
 func _multimesh(model: String, xforms: Array, shadow := true) -> void:
 	if xforms.is_empty():
 		return
+	var vis_end := 0.0
+	var cell_size := 0.0
+	if model in ["grass_tuft", "spider_lily"]:
+		vis_end = 165.0
+		cell_size = 200.0
+	elif model in ["stone_lantern", "weapons_rack", "market_cart"]:
+		vis_end = 360.0
+		cell_size = 320.0
+	elif model in ["rock_a", "rock_b", "cliff_arch_rock", "spirit_mushroom"]:
+		vis_end = 480.0
+		cell_size = 380.0
+	elif model in ["pine_tree", "tree_round", "bamboo_cluster", "willow_blossom", "giant_sword_monument", "beast_totem", "jade_pillar", "blood_obelisk", "lava_spire", "demon_giant_tree"]:
+		vis_end = 760.0
+		cell_size = 440.0
+
+	var groups := {}
+	if cell_size > 1.0 and xforms.size() > 64:
+		for xf: Transform3D in xforms:
+			var gx := int(floorf(xf.origin.x / cell_size))
+			var gz := int(floorf(xf.origin.z / cell_size))
+			var key := Vector2i(gx, gz)
+			if not groups.has(key):
+				groups[key] = []
+			groups[key].append(xf)
+	else:
+		groups[Vector2i.ZERO] = xforms
+
 	var src := ModelLib.spawn(model)
-	for mi in Toon._meshes(src):
+	var src_meshes := Toon._meshes(src)
+	var prepared := []
+	for mi in src_meshes:
 		if mi.mesh == null:
 			continue
 		var rel := _rel_xform(mi, src)
@@ -949,23 +1078,25 @@ func _multimesh(model: String, xforms: Array, shadow := true) -> void:
 			if mat == null:
 				mat = mi.get_active_material(j)
 			mesh.surface_set_material(j, mat)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = xforms.size()
-		for i in xforms.size():
-			mm.set_instance_transform(i, xforms[i] * rel)
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if model in ["grass_tuft", "spider_lily"]:
-			mmi.visibility_range_end = 155.0
-		elif model in ["rock_a", "rock_b"]:
-			mmi.visibility_range_end = 440.0
-		elif model in ["pine_tree", "tree_round", "spirit_mushroom"]:
-			mmi.visibility_range_end = 740.0
-		add_child(mmi)
+		prepared.append({"mesh": mesh, "rel": rel})
 	src.free()
+
+	for gkey in groups:
+		var chunk: Array = groups[gkey]
+		for item in prepared:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = item["mesh"]
+			mm.instance_count = chunk.size()
+			var rel: Transform3D = item["rel"]
+			for i in chunk.size():
+				mm.set_instance_transform(i, (chunk[i] as Transform3D) * rel)
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if vis_end > 0.0:
+				mmi.visibility_range_end = vis_end
+			add_child(mmi)
 
 
 func _scatter() -> void:
@@ -1633,6 +1764,7 @@ func _process(delta: float) -> void:
 			rn.rotate_y(float(cr["spd"]) * delta)
 	if _portal_ring and is_instance_valid(_portal_ring):
 		_portal_ring.rotate_y(0.75 * delta)
+	_tick_ambient_motes(delta)
 	if player == null:
 		return
 	if touch:

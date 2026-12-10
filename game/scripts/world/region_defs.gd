@@ -42,12 +42,7 @@ const REGIONS := {
 			{"a": Vector2(0, 14), "b": Vector2(0, -44), "w": 12.0, "style": "stone"},
 			{"a": Vector2(0, -118), "b": Vector2(0, -168), "w": 10.5, "style": "stone"},
 		],
-		"village_stalls": [
-			{"pos": Vector2(-20, 152), "yaw": 55.0, "color": Color(0.76, 0.24, 0.2)},
-			{"pos": Vector2(22, 152), "yaw": -55.0, "color": Color(0.24, 0.52, 0.62)},
-			{"pos": Vector2(-22, 138), "yaw": 80.0, "color": Color(0.78, 0.56, 0.22)},
-			{"pos": Vector2(24, 138), "yaw": -80.0, "color": Color(0.68, 0.22, 0.26)},
-		],
+		"village_stalls": [],
 		"spawn": Vector2(0, 174), "spawn_yaw": 180.0,
 		"props": [
 			# 山村热络坊市 + 凉亭 + 拾级而上的青石登仙长阶（山门牌坊远置高台之上，绝不堵脸）

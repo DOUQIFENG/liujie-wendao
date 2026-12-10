@@ -179,16 +179,21 @@ static func build_poi_settlements(reg: Node) -> void:
 			var nd: Dictionary = (pd["npc"] as Dictionary).duplicate(true)
 			nd["pos"] = p2 + Vector2(6.5, 5.5)
 			nd["yaw"] = 160.0
-			reg._spawn_single_npc(nd)
+			var npc_f: Fighter = reg._spawn_single_npc(nd)
+			if npc_f:
+				npc_f.position.y = maxf(npc_f.position.y, pos.y + 0.32)
 
 		# 聚落守护妖兽或首领
 		if pd.has("guard"):
 			var gd: Dictionary = (pd["guard"] as Dictionary).duplicate(true)
 			gd["pos"] = p2 + Vector2(-9.5, 11.0)
+			var gf: Fighter
 			if bool(gd.get("beast", false)):
-				reg._spawn_beast(gd)
+				gf = reg._spawn_beast(gd)
 			else:
-				reg._spawn_enemy(gd, "demon")
+				gf = reg._spawn_enemy(gd, "demon")
+			if gf:
+				gf.position.y = maxf(gf.position.y, pos.y + 0.32)
 
 
 static func _construct_settlement_geometry(reg: Node, center: Vector3, style: String, title: String) -> void:
@@ -196,13 +201,13 @@ static func _construct_settlement_geometry(reg: Node, center: Vector3, style: St
 	root.position = center
 	reg.add_child(root)
 
-	# 脚下石板圆台（清晰界定聚落范围且无穿模）
+	# 脚下 6m 深石砌高台基座（山地斜坡自动嵌入山体 + 真实可踩踏碰撞，绝不悬空或陷脚！）
 	var pad := MeshInstance3D.new()
 	var pc := CylinderMesh.new()
-	pc.top_radius = 19.0
-	pc.bottom_radius = 21.0
-	pc.height = 0.35
-	pc.radial_segments = 16
+	pc.top_radius = 21.0
+	pc.bottom_radius = 24.5
+	pc.height = 6.0
+	pc.radial_segments = 24
 	pad.mesh = pc
 	var pad_col := Color(0.56, 0.54, 0.48)
 	if style == "cosmic_shrine":
@@ -211,183 +216,127 @@ static func _construct_settlement_geometry(reg: Node, center: Vector3, style: St
 		pad_col = Color(0.90, 0.89, 0.84)
 	elif style == "ruins_camp":
 		pad_col = Color(0.36, 0.26, 0.24)
-	pad.material_override = Toon.make(pad_col, {"outline": false})
-	pad.position.y = 0.08
+	var pad_mat := ShaderMaterial.new()
+	pad_mat.shader = preload("res://shaders/terrain_hd.gdshader")
+	pad_mat.set_shader_parameter("realm_mode", reg._terrain_realm_mode())
+	pad_mat.set_shader_parameter("tile_scale", 2.4)
+	pad_mat.set_shader_parameter("force_paved", 1.0)
+	pad_mat.set_shader_parameter("base_tint", pad_col)
+	pad.material_override = pad_mat
+	pad.position.y = -2.88
+	pad.create_trimesh_collision()
 	root.add_child(pad)
 
 	var accent := Color(1.0, 0.86, 0.42)
+	var spawn_local := func(mdl: String, pos: Vector3, yaw_deg := 0.0, sc := 1.0, tilt := Vector3.ZERO) -> Node3D:
+		var n: Node3D = ModelLib.spawn(mdl)
+		n.position = pos
+		n.rotation_degrees = Vector3(tilt.x, yaw_deg, tilt.z)
+		n.scale = Vector3.ONE * sc
+		root.add_child(n)
+		return n
+
 	match style:
 		"sword_tomb":
 			accent = Color(0.55, 0.92, 1.0)
-			# 16 柄斜插巨剑环阵 + 中央发光剑意古碑
-			var blade_mat := Toon.make(Color(0.72, 0.78, 0.86), {"outline": true})
-			var hilt_mat := Toon.make(Color(0.45, 0.32, 0.16), {"outline": true})
-			for i in 16:
-				var ang := TAU * float(i) / 16.0
-				var rad := 8.5 if i % 2 == 0 else 15.0
+			# 10 柄精雕符文巨剑碑环阵 + 中央太古剑尊石像 + 奇岩与兵器战旗
+			for i in 10:
+				var ang := TAU * float(i) / 10.0
+				var rad := 9.2 if i % 2 == 0 else 15.8
 				var sx := cos(ang) * rad
 				var sz := sin(ang) * rad
 				var sy: float = float(reg.ground_y(center.x + sx, center.z + sz)) - center.y
-				var sw := Node3D.new()
-				sw.position = Vector3(sx, sy, sz)
-				sw.rotation = Vector3(sin(ang) * 0.22, -ang, cos(ang) * 0.18)
-				var h := 4.5 + float(i % 4) * 1.4
-				var b := MeshInstance3D.new()
-				var bm := BoxMesh.new()
-				bm.size = Vector3(0.32, h, 0.10)
-				b.mesh = bm
-				b.material_override = blade_mat
-				b.position.y = h * 0.5
-				sw.add_child(b)
-				var g := MeshInstance3D.new()
-				var gm := BoxMesh.new()
-				gm.size = Vector3(1.1, 0.16, 0.22)
-				g.mesh = gm
-				g.material_override = hilt_mat
-				g.position.y = h - 0.55
-				sw.add_child(g)
-				root.add_child(sw)
-			var stele := ModelLib.spawn("divine_monolith")
-			stele.scale = Vector3.ONE * 1.15
-			root.add_child(stele)
+				var sc := 1.28 if i % 2 == 0 else 0.92
+				spawn_local.call("giant_sword_monument", Vector3(sx, sy - 0.1, sz), rad_to_deg(-ang), sc, Vector3(sin(ang) * 14.0, 0.0, cos(ang) * 12.0))
+			spawn_local.call("ancient_statue", Vector3(0.0, 0.0, -3.5), 0.0, 1.25)
+			spawn_local.call("cliff_arch_rock", Vector3(-16.0, -0.1, -11.0), 35.0, 1.35)
+			spawn_local.call("cliff_arch_rock", Vector3(16.0, -0.1, -11.0), -35.0, 1.35)
+			spawn_local.call("weapons_rack", Vector3(-8.5, 0.0, 11.5), 24.0, 1.15)
+			spawn_local.call("weapons_rack", Vector3(8.5, 0.0, 11.5), -24.0, 1.15)
 			var halo := MeshInstance3D.new()
 			var tm := TorusMesh.new()
-			tm.inner_radius = 4.6
-			tm.outer_radius = 4.95
+			tm.inner_radius = 5.4
+			tm.outer_radius = 5.8
 			halo.mesh = tm
 			halo.material_override = Fx.glow_mat(accent)
 			halo.position.y = 0.45
 			root.add_child(halo)
 		"herb_valley":
 			accent = Color(0.45, 0.98, 0.72)
-			# 中央丹亭 + 炼丹大鼎 + 4 座药圃灯笼 + 灵草晶簇
-			var pav := ModelLib.spawn("pavilion")
-			pav.scale = Vector3.ONE * 1.35
-			pav.position = Vector3(0.0, 0.0, -7.0)
-			root.add_child(pav)
-			reg._add_cylinder_collider(center + Vector3(0, 0, -7.0), 3.6, 5.0)
-			var cauldron := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 1.45
-			cm.bottom_radius = 1.15
-			cm.height = 1.85
-			cauldron.mesh = cm
-			cauldron.material_override = Toon.make(Color(0.68, 0.48, 0.22), {"outline": true})
-			cauldron.position = Vector3(0.0, 0.95, 2.5)
-			root.add_child(cauldron)
-			var fire := MeshInstance3D.new()
-			var fm := SphereMesh.new()
-			fm.radius = 0.75
-			fm.height = 1.2
-			fire.mesh = fm
-			fire.material_override = Fx.glow_mat(Color(0.36, 1.0, 0.76))
-			fire.position = Vector3(0.0, 2.1, 2.5)
-			root.add_child(fire)
+			# 精雕炼丹青铜大鼎 + 灵泉莲池 + 青瓦药庐 + 翠竹垂柳药圃
+			spawn_local.call("courtyard_house", Vector3(0.0, 0.0, -10.5), 0.0, 1.18)
+			reg._add_cylinder_collider(center + Vector3(0, 0, -10.5), 4.0, 5.2)
+			spawn_local.call("alchemy_furnace_prop", Vector3(-5.8, 0.0, 1.5), 25.0, 1.22)
+			spawn_local.call("lotus_pond_prop", Vector3(5.8, 0.0, 1.5), 0.0, 1.18)
+			spawn_local.call("market_cart", Vector3(11.5, 0.0, 7.5), -40.0, 1.05)
+			for sx: float in [-13.5, 13.5]:
+				spawn_local.call("willow_blossom", Vector3(sx, -0.1, -5.0), sx * 2.0, 1.28)
+				spawn_local.call("bamboo_cluster", Vector3(sx * 0.85, -0.1, 9.0), sx * 3.0, 1.25)
 			for i in 6:
 				var ang := TAU * float(i) / 6.0
-				var lp := Vector3(cos(ang) * 12.5, 0.0, sin(ang) * 12.5)
-				var ln := ModelLib.spawn("stone_lantern")
-				ln.position = lp
-				root.add_child(ln)
+				var lp := Vector3(cos(ang) * 14.5, 0.0, sin(ang) * 14.5)
+				spawn_local.call("stone_lantern", lp, 0.0, 1.05)
 				var hb: Node3D = reg._make_herb()
-				hb.position = lp * 0.65
+				hb.position = lp * 0.62
 				root.add_child(hb)
 		"town_market":
 			accent = Color(1.0, 0.80, 0.36)
-			# 牌坊入口 + 双凉亭 + 4 间坊市布棚 + 篝火炉
-			var gate := ModelLib.spawn("paifang_gate")
-			gate.position = Vector3(0.0, 0.0, 14.0)
-			gate.scale = Vector3.ONE * 1.15
-			root.add_child(gate)
-			for sx: float in [-10.0, 10.0]:
-				var pv := ModelLib.spawn("pavilion")
-				pv.position = Vector3(sx, 0.0, -7.0)
-				pv.scale = Vector3.ONE * 1.1
-				root.add_child(pv)
-				reg._add_cylinder_collider(center + Vector3(sx, 0, -7.0), 3.0, 4.5)
-			var wood := Toon.make(Color(0.46, 0.28, 0.16), {"outline": true})
-			var stall_cols := [Color(0.76, 0.24, 0.20), Color(0.24, 0.52, 0.62), Color(0.78, 0.56, 0.22), Color(0.58, 0.22, 0.34)]
-			for idx in 4:
-				var ang := float(idx) * PI * 0.5 + 0.55
-				var st := Node3D.new()
-				st.position = Vector3(cos(ang) * 11.5, 0.0, sin(ang) * 11.5)
-				st.rotation.y = -ang + PI * 0.5
-				var roof := MeshInstance3D.new()
-				var rbm := BoxMesh.new()
-				rbm.size = Vector3(4.2, 0.28, 2.6)
-				roof.mesh = rbm
-				roof.material_override = Toon.make(stall_cols[idx], {"outline": true})
-				roof.position.y = 2.9
-				st.add_child(roof)
-				for px: float in [-1.8, 1.8]:
-					var p := MeshInstance3D.new()
-					var pbm := BoxMesh.new()
-					pbm.size = Vector3(0.22, 2.9, 0.22)
-					p.mesh = pbm
-					p.material_override = wood
-					p.position = Vector3(px, 1.45, 0.0)
-					st.add_child(p)
-				root.add_child(st)
+			# 牌坊山门 + 青瓦客栈商铺群 + 雕花照壁 + 商旅货车 + 兵器战旗 + 篝火炉
+			spawn_local.call("paifang_gate", Vector3(0.0, 0.0, 15.5), 0.0, 1.22)
+			spawn_local.call("courtyard_house", Vector3(-11.5, 0.0, -7.5), 35.0, 1.08)
+			spawn_local.call("courtyard_house", Vector3(11.5, 0.0, -7.5), -35.0, 1.08)
+			reg._add_cylinder_collider(center + Vector3(-11.5, 0, -7.5), 3.6, 4.8)
+			reg._add_cylinder_collider(center + Vector3(11.5, 0, -7.5), 3.6, 4.8)
+			spawn_local.call("stone_wall_arch", Vector3(0.0, 0.0, -14.5), 0.0, 1.18)
+			spawn_local.call("market_cart", Vector3(-9.5, 0.0, 6.0), 55.0, 1.12)
+			spawn_local.call("market_cart", Vector3(9.5, 0.0, 6.0), -55.0, 1.12)
+			spawn_local.call("weapons_rack", Vector3(-13.5, 0.0, 1.5), 75.0, 1.12)
+			spawn_local.call("willow_blossom", Vector3(-16.5, -0.1, 10.5), 25.0, 1.22)
+			spawn_local.call("bamboo_cluster", Vector3(16.5, -0.1, 10.5), -25.0, 1.25)
 			_add_campfire(root, Vector3(0.0, 0.15, 2.0))
 		"ruins_camp":
 			accent = Color(1.0, 0.44, 0.32)
-			var tmpl := ModelLib.spawn("shattered_temple")
-			tmpl.scale = Vector3.ONE * 1.5
-			tmpl.position = Vector3(0.0, 0.0, -9.0)
-			root.add_child(tmpl)
-			reg._add_cylinder_collider(center + Vector3(0, 0, -9.0), 4.5, 6.0)
-			for i in 4:
-				var ang := TAU * float(i) / 4.0 + 0.4
-				var ob := ModelLib.spawn("blood_obelisk" if reg.region_id in ["luoxia", "mojie"] else "beast_totem")
-				ob.position = Vector3(cos(ang) * 12.5, 0.0, sin(ang) * 12.5)
-				ob.scale = Vector3.ONE * 1.35
-				root.add_child(ob)
-			_add_campfire(root, Vector3(0.0, 0.15, 2.5))
+			spawn_local.call("hall_grand", Vector3(0.0, 0.0, -11.0), 0.0, 1.10)
+			reg._add_cylinder_collider(center + Vector3(0, 0, -11.0), 5.2, 6.5)
+			spawn_local.call("giant_sword_monument", Vector3(-13.0, 0.0, 5.0), 35.0, 1.15, Vector3(8.0, 0.0, 10.0))
+			spawn_local.call("giant_sword_monument", Vector3(13.0, 0.0, 5.0), -35.0, 1.15, Vector3(-8.0, 0.0, -10.0))
+			spawn_local.call("weapons_rack", Vector3(-9.5, 0.0, 11.0), 22.0, 1.20)
+			spawn_local.call("weapons_rack", Vector3(9.5, 0.0, 11.0), -22.0, 1.20)
+			spawn_local.call("cliff_arch_rock", Vector3(-16.0, -0.1, -4.0), 40.0, 1.35)
+			spawn_local.call("cliff_arch_rock", Vector3(16.0, -0.1, -4.0), -40.0, 1.35)
+			_add_campfire(root, Vector3(0.0, 0.15, 3.0))
 		"sky_pavilion":
 			accent = Color(1.0, 0.92, 0.56)
-			var arch := ModelLib.spawn("immortal_arch")
-			arch.position = Vector3(0.0, 0.0, 12.0)
-			arch.scale = Vector3.ONE * 1.35
-			root.add_child(arch)
-			var pal := ModelLib.spawn("pavilion")
-			pal.position = Vector3(0.0, 0.0, -5.0)
-			pal.scale = Vector3.ONE * 1.85
-			root.add_child(pal)
-			reg._add_cylinder_collider(center + Vector3(0, 0, -5.0), 4.2, 6.0)
-			for i in 4:
-				var ang := TAU * float(i) / 4.0 + PI * 0.25
-				var jp := ModelLib.spawn("jade_pillar")
-				jp.position = Vector3(cos(ang) * 13.0, 0.0, sin(ang) * 13.0)
-				jp.scale = Vector3.ONE * 1.5
-				root.add_child(jp)
+			spawn_local.call("immortal_arch", Vector3(0.0, 0.0, 14.5), 0.0, 1.35)
+			spawn_local.call("hall_grand", Vector3(0.0, 0.0, -8.5), 0.0, 1.28)
+			reg._add_cylinder_collider(center + Vector3(0, 0, -8.5), 5.8, 7.0)
+			spawn_local.call("lotus_pond_prop", Vector3(0.0, 0.0, 4.0), 0.0, 1.20)
+			spawn_local.call("ancient_statue", Vector3(-12.5, 0.0, 4.5), 25.0, 1.22)
+			spawn_local.call("ancient_statue", Vector3(12.5, 0.0, 4.5), -25.0, 1.22)
+			spawn_local.call("willow_blossom", Vector3(-16.5, -0.1, -2.0), 20.0, 1.35)
+			spawn_local.call("willow_blossom", Vector3(16.5, -0.1, -2.0), -20.0, 1.35)
 		"cosmic_shrine":
 			accent = Color(0.84, 0.62, 1.0)
-			var sh := ModelLib.spawn("shattered_temple")
-			sh.position = Vector3(0.0, 0.0, -6.0)
-			sh.scale = Vector3.ONE * 1.85
-			root.add_child(sh)
-			for i in 6:
-				var ang := TAU * float(i) / 6.0
-				var mn := ModelLib.spawn("divine_monolith")
-				mn.position = Vector3(cos(ang) * 14.0, 0.0, sin(ang) * 14.0)
-				mn.scale = Vector3.ONE * 1.55
-				root.add_child(mn)
+			spawn_local.call("hall_grand", Vector3(0.0, 0.0, -9.5), 0.0, 1.30)
+			reg._add_cylinder_collider(center + Vector3(0, 0, -9.5), 5.8, 7.0)
+			spawn_local.call("lotus_pond_prop", Vector3(0.0, 0.0, 4.5), 0.0, 1.20)
+			for i in 4:
+				var ang := TAU * float(i) / 4.0 + PI * 0.25
+				spawn_local.call("giant_sword_monument", Vector3(cos(ang) * 14.5, 0.0, sin(ang) * 14.5), rad_to_deg(-ang), 1.25, Vector3(7.0, 0.0, 8.0))
+			spawn_local.call("ancient_statue", Vector3(-12.0, 0.0, 6.0), 30.0, 1.25)
+			spawn_local.call("ancient_statue", Vector3(12.0, 0.0, 6.0), -30.0, 1.25)
 		_:
-			# sect_outpost 宗门/王庭分殿
+			# sect_outpost 宗门/王庭重檐大殿分殿
 			accent = Color(0.95, 0.84, 0.48)
-			var main_p := ModelLib.spawn("pavilion")
-			main_p.scale = Vector3.ONE * 1.75
-			main_p.position = Vector3(0.0, 0.0, -6.0)
-			root.add_child(main_p)
-			reg._add_cylinder_collider(center + Vector3(0, 0, -6.0), 4.0, 6.0)
-			var pgate := ModelLib.spawn("underworld_torii" if reg.region_id == "mingjie" else ("demon_citadel_gate" if reg.region_id == "mojie" else "paifang_gate"))
-			pgate.position = Vector3(0.0, 0.0, 13.0)
-			pgate.scale = Vector3.ONE * 1.25
-			root.add_child(pgate)
-			for sx: float in [-9.0, 9.0]:
-				var ln := ModelLib.spawn("stone_lantern")
-				ln.position = Vector3(sx, 0.0, 8.0)
-				root.add_child(ln)
+			spawn_local.call("hall_grand", Vector3(0.0, 0.0, -9.0), 0.0, 1.25)
+			reg._add_cylinder_collider(center + Vector3(0, 0, -9.0), 5.5, 7.0)
+			var gate_mdl := "underworld_torii" if reg.region_id == "mingjie" else ("demon_citadel_gate" if reg.region_id == "mojie" else "paifang_gate")
+			spawn_local.call(gate_mdl, Vector3(0.0, 0.0, 15.0), 0.0, 1.25)
+			spawn_local.call("ancient_statue", Vector3(-11.5, 0.0, 4.0), 25.0, 1.15)
+			spawn_local.call("ancient_statue", Vector3(11.5, 0.0, 4.0), -25.0, 1.15)
+			spawn_local.call("lotus_pond_prop", Vector3(0.0, 0.0, 4.5), 0.0, 1.12)
+			spawn_local.call("willow_blossom", Vector3(-16.0, -0.1, -4.0), 30.0, 1.28)
+			spawn_local.call("bamboo_cluster", Vector3(16.0, -0.1, -4.0), -30.0, 1.28)
 
 	# 远距可见高空地标灯牌（方便御剑与徒步远眺发现！）
 	var sign_lbl := Label3D.new()
@@ -398,11 +347,11 @@ static func _construct_settlement_geometry(reg: Node, center: Vector3, style: St
 	sign_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign_lbl.outline_size = 12
 	sign_lbl.modulate = accent
-	sign_lbl.position = Vector3(0.0, 14.5, 0.0)
+	sign_lbl.position = Vector3(0.0, 16.5, 0.0)
 	root.add_child(sign_lbl)
 
 	if reg.lighting:
-		reg.lighting.register_point_light(center + Vector3(0.0, 5.0, 0.0), accent, 3.0, 26.0, true)
+		reg.lighting.register_point_light(center + Vector3(0.0, 5.5, 0.0), accent, 3.0, 28.0, true)
 
 
 static func _add_campfire(parent: Node3D, pos: Vector3) -> void:
@@ -429,41 +378,47 @@ static func _add_campfire(parent: Node3D, pos: Vector3) -> void:
 
 
 # ============================================================
-# 3. 14 处野外 3D 交互灵物（5 灵石矿脉 / 5 上古宝箱 / 4 悟道残碑）
+# 3. 28 处野外 3D 交互灵物（10 灵石矿脉 / 10 上古宝箱 / 8 悟道残碑，布满 2400m 全图！）
 # ============================================================
 static func build_world_interactables(reg: Node) -> void:
 	reg.world_treasures.clear()
 	var sp2: Vector2 = reg.def["spawn"]
 	var kinds := [
-		"vein", "vein", "vein", "vein", "vein",
-		"chest", "chest", "chest", "chest", "chest",
-		"stele", "stele", "stele", "stele",
+		"vein", "vein", "vein", "vein", "vein", "vein", "vein", "vein", "vein", "vein",
+		"chest", "chest", "chest", "chest", "chest", "chest", "chest", "chest", "chest", "chest",
+		"stele", "stele", "stele", "stele", "stele", "stele", "stele", "stele",
 	]
 	var poi_list: Array = reg.pois
 	for idx in kinds.size():
 		var kind: String = kinds[idx]
 		var pos := Vector3.ZERO
 		var ok := false
-		# 前几处优先布设在各子区域周边 25~65m，让每个子区域立刻有宝可挖；其余散布 2400m 全图
-		if idx < poi_list.size() * 2 and not poi_list.is_empty():
+		# 前 15 处优先布设在各子区域周边 24~75m，让每个子区域立刻有宝可挖；其余均匀散布 2400m 全图
+		if idx < poi_list.size() * 3 and not poi_list.is_empty():
 			var p_anchor: Vector3 = poi_list[idx % poi_list.size()]["pos"]
 			for _t in 18:
 				var ang: float = reg._rng.randf() * TAU
-				var dist: float = reg._rng.randf_range(22.0, 68.0)
+				var dist: float = reg._rng.randf_range(24.0, 75.0)
 				var x := p_anchor.x + cos(ang) * dist
 				var z := p_anchor.z + sin(ang) * dist
 				if absf(x) < TerrainGen.HALF * 0.88 and absf(z) < TerrainGen.HALF * 0.88 and reg.terrain.zone_at(x, z) != "lake":
-					pos = Vector3(x, reg.ground_y(x, z), z)
+					var gy: float = reg.ground_y(x, z)
+					if reg.region_id in ["xianjie", "shenjie"] and gy < 2.5:
+						continue
+					pos = Vector3(x, gy, z)
 					ok = true
 					break
 		if not ok:
 			for _t in 60:
-				var x: float = reg._rng.randf_range(-TerrainGen.HALF * 0.82, TerrainGen.HALF * 0.82)
-				var z: float = reg._rng.randf_range(-TerrainGen.HALF * 0.82, TerrainGen.HALF * 0.82)
+				var x: float = reg._rng.randf_range(-TerrainGen.HALF * 0.85, TerrainGen.HALF * 0.85)
+				var z: float = reg._rng.randf_range(-TerrainGen.HALF * 0.85, TerrainGen.HALF * 0.85)
 				if Vector2(x, z).distance_to(sp2) < 35.0:
 					continue
-				if reg.terrain.is_scatter_ok(x, z, 0.84):
-					pos = Vector3(x, reg.ground_y(x, z), z)
+				if reg.terrain.is_scatter_ok(x, z, 0.86):
+					var gy: float = reg.ground_y(x, z)
+					if reg.region_id in ["xianjie", "shenjie"] and gy < 2.5:
+						continue
+					pos = Vector3(x, gy, z)
 					ok = true
 					break
 		if not ok:

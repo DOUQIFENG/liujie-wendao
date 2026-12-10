@@ -138,7 +138,7 @@ func _build_ui() -> void:
 	ver_card.offset_top = -52.0
 	ver_card.offset_right = -20.0
 	ver_card.offset_bottom = -16.0
-	var ver := UiKit.label("v0.6 万象大成版 · 2400m超大六界与35座地标聚落 · 7套骨骼群像妖兽 · 悬赏/秘境/洞府/实景天雷渡劫 · 古风配乐", 13, Color(0.94, 0.91, 0.84), false)
+	var ver := UiKit.label("v0.7 山河画境高清版 · 47套Blender高清国风建筑植被骨骼模型 · 高清地砖岩层与ACES光影 · 168处野外微景与35座地标聚落", 13, Color(0.94, 0.91, 0.84), false)
 	ver.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	ver_card.add_child(ver)
 	root.add_child(ver_card)

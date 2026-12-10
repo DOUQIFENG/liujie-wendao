@@ -48,10 +48,13 @@ static func material_opts(mat_name: String, base := {}) -> Dictionary:
 		o["outline"] = false
 		o["shade"] = Color(0.8, 0.85, 0.96)
 		o["rim"] = 0.15
-	elif n.contains("hair"):
-		o["spec"] = 0.35
-	elif n.contains("steel") or n.contains("blade") or n.contains("metal"):
-		o["spec"] = 0.6
+	elif n.contains("hair") or n.contains("silk") or n.contains("roof") or n.contains("tile") or n.contains("lacquer"):
+		o["spec"] = 0.32
+	elif n.contains("gold") or n.contains("bronze") or n.contains("jade") or n.contains("water") or n.contains("steel") or n.contains("blade") or n.contains("metal"):
+		o["spec"] = 0.62
+	elif n.contains("leaf") or n.contains("foliage") or n.contains("blossom") or n.contains("bamboo") or n.contains("grass") or n.contains("petal"):
+		o["rim"] = 0.44
+		o["outline_width"] = 0.006
 	return o
 
 

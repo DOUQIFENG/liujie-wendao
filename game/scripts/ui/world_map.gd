@@ -92,7 +92,7 @@ func _build_ui() -> void:
 	body.add_child(side)
 
 	# 图例
-	var leg := UiKit.label("图例：▲你  ⚑子区域(金)  ★法台  ◆秘境(紫)  ●NPC(青)  ●首领/妖兽(红/橙)  ◇奇遇/宝箱(翠)", 12, Color(0.84, 0.88, 0.92))
+	var leg := UiKit.label("图例：▲你  ⚑大型聚落(金)  △野外微景(玉)  ★法台  ◆秘境(紫)  ●NPC(青)  ●首领/妖兽(红/橙)  ◇奇遇/宝箱", 12, Color(0.84, 0.88, 0.92))
 	leg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	side.add_child(leg)
 
@@ -264,13 +264,13 @@ class _MapCanvas extends Control:
 				var wx := lerpf(-half, half, float(px) / float(n - 1))
 				var h: float = region_ref.ground_y(wx, wz)
 				var c := grass_c
-				if style == "underworld_styx" and h < 0.0:
+				if style == "styx_divide" and h < 0.0:
 					c = water_c
-				elif style == "volcanic_wasteland" and h < 1.2:
+				elif style == "volcanic_fortress" and h < 1.2:
 					c = Color(0.86, 0.28, 0.12)
-				elif style == "cloud_archipelago" and h < -2.0:
+				elif style == "cloud_palace" and h < -2.0:
 					c = Color(0.82, 0.86, 0.92)
-				elif style == "cosmic_void" and h < -2.0:
+				elif style == "cosmic_sanctuary" and h < -2.0:
 					c = Color(0.10, 0.08, 0.22)
 				else:
 					var t := clampf((h + 5.0) / 48.0, 0.0, 1.0)
@@ -300,6 +300,19 @@ class _MapCanvas extends Control:
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if region_ref:
+				if "pois" in region_ref:
+					for p in region_ref.pois:
+						var pt := _world_to_px(p["pos"])
+						if pt.distance_to(event.position) <= 13.0:
+							point_picked.emit(p["pos"], "⚑ " + str(p["name"]))
+							return
+				if "scenic_spots" in region_ref:
+					for sp in region_ref.scenic_spots:
+						var pt := _world_to_px(sp["pos"])
+						if pt.distance_to(event.position) <= 12.0:
+							point_picked.emit(sp["pos"], "△ " + str(sp["name"]))
+							return
 			var wp := _px_to_world(event.position)
 			point_picked.emit(wp, "自选落点 (%d, %d)" % [int(wp.x), int(wp.z)])
 
@@ -320,6 +333,12 @@ class _MapCanvas extends Control:
 
 		if region_ref == null:
 			return
+		# 24 处野外微型景观聚点（亭台/古像/剑冢/农舍/灵泉/营寨，淡玉三角标）
+		if "scenic_spots" in region_ref:
+			for sp in region_ref.scenic_spots:
+				var pt := _world_to_px(sp["pos"])
+				var tri := PackedVector2Array([pt + Vector2(0, -4.0), pt + Vector2(3.6, 3.0), pt + Vector2(-3.6, 3.0)])
+				draw_colored_polygon(tri, Color(0.66, 0.90, 0.68, 0.82))
 		# 奇遇点（翠金小菱形）
 		if "opportunities" in region_ref:
 			for op in region_ref.opportunities:

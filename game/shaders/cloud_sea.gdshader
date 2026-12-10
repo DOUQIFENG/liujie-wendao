@@ -39,13 +39,20 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = mix(cloud_deep.rgb, cloud_light.rgb, smoothstep(0.0, 0.5, h));
+	float crest = smoothstep(0.45, 0.88, h);
+	vec3 base = mix(cloud_deep.rgb, cloud_light.rgb, smoothstep(0.0, 0.56, h));
+	vec3 gold_rim = vec3(1.0, 0.96, 0.86);
+	ALBEDO = mix(base, gold_rim, crest * 0.24);
 	ROUGHNESS = 1.0;
+	EMISSION = gold_rim * crest * 0.16;
 }
 
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
-	float band = smoothstep(0.25, 0.32, ndl);
-	vec3 col = mix(cloud_shade.rgb, vec3(1.0), band);
+	float band_main = smoothstep(0.18, 0.34, ndl);
+	float band_mid = smoothstep(-0.22, 0.04, ndl);
+	vec3 mid_c = mix(cloud_shade.rgb, vec3(0.94, 0.96, 1.0), 0.5);
+	vec3 col = mix(cloud_shade.rgb, mid_c, band_mid);
+	col = mix(col, vec3(1.02, 1.0, 0.96), band_main);
 	DIFFUSE_LIGHT += col * LIGHT_COLOR / PI;
 }

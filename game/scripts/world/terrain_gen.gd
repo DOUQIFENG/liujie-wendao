@@ -237,35 +237,41 @@ func color_at(x: float, z: float, h: float, n: Vector3) -> Color:
 	var grass: Array = def["grass"]
 	var t := tint.get_noise_2d(x, z) * 0.5 + 0.5
 	var c: Color = (grass[0] as Color).lerp(grass[1], t)
+	var surf_mask := 0.0  # 0.0=自然地表, 0.5=发光岩浆/星脉, 1.0=铺装石砖/汉白玉
 	var has_water := bool(def.get("sea_plane", false)) or not (def.get("river", {}) as Dictionary).is_empty() or not (def.get("lake", {}) as Dictionary).is_empty()
 	if has_water and h < WATER_LEVEL + 1.6:
 		c = def["sand"]
 	for f in def.get("flats", []):
 		if f.get("paved", false) and p.distance_to(f["pos"]) < float(f["r"]):
 			var tile := (int(floorf(x / 3.4)) + int(floorf(z / 3.4))) % 2
-			c = (def["path"] as Color).darkened(0.055 * tile)
-	if _path_dist(p) < 4.0 and (not has_water or h > WATER_LEVEL + 0.4):
-		c = (def["path"] as Color).darkened(0.05)
+			c = (def["path"] as Color).darkened(0.04 * tile)
+			surf_mask = 1.0
+	if _path_dist(p) < 4.4 and (not has_water or h > WATER_LEVEL + 0.4):
+		c = (def["path"] as Color).darkened(0.04)
+		surf_mask = 1.0
 
 	# 界域专属地表质感着色
 	if style == "volcanic_fortress":
 		# 火山焦黑岩地 + 龟裂炽红熔岩纹路
 		var crack := absf(detail.get_noise_2d(x * 1.4, z * 1.4))
-		if crack < 0.055 and n.y > 0.75:
+		if crack < 0.062 and n.y > 0.72:
 			c = Color(0.95, 0.34, 0.08)
+			surf_mask = 0.5
 		for cr in def.get("craters", []):
 			var cd := p.distance_to(cr["pos"])
 			if cd < float(cr["r"]) * 0.65:
 				c = Color(0.98, 0.42, 0.10)
+				surf_mask = 0.5
 	elif style == "cosmic_sanctuary":
 		# 星界神殿紫金脉络
 		var vein := absf(detail.get_noise_2d(x * 1.2, z * 1.2))
-		if vein < 0.045 and h > 4.0:
+		if vein < 0.052 and h > 4.0 and surf_mask < 0.5:
 			c = Color(0.58, 0.42, 0.92)
+			surf_mask = 0.5
 		elif h < 0.0:
 			c = Color(0.06, 0.04, 0.14)
 
-	if n.y < 0.72 or (style == "slot_canyon" and h > 14.0) or (style == "mountain_sect" and h > 42.0):
+	if n.y < 0.74 or (style == "slot_canyon" and h > 14.0) or (style == "mountain_sect" and h > 42.0):
 		var rk: Color = def["rock"]
 		c = rk.lerp(rk.lightened(0.16), t)
 		if style == "slot_canyon":
@@ -278,6 +284,9 @@ func color_at(x: float, z: float, h: float, n: Vector3) -> Color:
 			c = Color(0.88, 0.87, 0.83).lerp(Color(0.96, 0.94, 0.88), t * 0.5)
 		elif style == "cosmic_sanctuary" and h < 4.0:
 			c = Color(0.10, 0.07, 0.22)
+		if n.y < 0.72:
+			surf_mask = 0.0
+	c.a = surf_mask
 	return c
 
 

@@ -15,23 +15,31 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 	sm.sun_angle_max = 25.0
 	sky.sky_material = sm
 	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.ambient_light_color = Color(0.7, 0.75, 0.88)
-	env.ambient_light_energy = 0.35
+	env.ambient_light_energy = 0.40
+	env.ambient_light_sky_contribution = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 1.06
+	env.tonemap_white = 6.0
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.86, 0.91, 0.97)
-	env.fog_density = 0.0012
+	env.fog_density = 0.0011
 	env.fog_sky_affect = 0.0
 	env.glow_enabled = true
-	env.glow_intensity = 0.45
-	env.glow_hdr_threshold = 1.25
+	env.glow_intensity = 0.65
+	env.glow_bloom = 0.14
+	env.glow_hdr_threshold = 0.98
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.12
 	var we := WorldEnvironment.new()
 	we.environment = env
 	parent.add_child(we)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-38, -150, 0)
 	sun.light_color = Color(1.0, 0.95, 0.86)
-	sun.light_energy = 0.92
+	sun.light_energy = 0.96
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 300.0
 	parent.add_child(sun)
@@ -67,14 +75,14 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 		parent.add_child(c)
 		c.scale = Vector3.ONE * rng.randf_range(2.4, 5.8)
 		c.position = Vector3(rng.randf_range(-650, 650), rng.randf_range(12, 78), rng.randf_range(-650, 650))
-	# 远方仙宫剪影（上界天庭远景）
-	var palace := ModelLib.spawn("pavilion")
+	# 远方凌霄仙宫主殿剪影（上界天庭远景）
+	var palace := ModelLib.spawn("hall_grand")
 	parent.add_child(palace)
-	palace.scale = Vector3.ONE * 16.0
-	palace.position = Vector3(60, 115, -760)
+	palace.scale = Vector3.ONE * 9.5
+	palace.position = Vector3(60, 114, -760)
 	var base := ModelLib.spawn("floating_island")
 	parent.add_child(base)
-	base.scale = Vector3.ONE * 12.0
+	base.scale = Vector3.ONE * 13.5
 	base.position = Vector3(60, 102, -760)
 
 	var islands := []
@@ -95,20 +103,26 @@ static func build(parent: Node3D, with_labels := true) -> Dictionary:
 		if itint != Color(1, 1, 1):
 			Toon.set_instance_param(isl, "tint_color", itint)
 		var lm_map := {
-			"qingyun": "paifang_gate",
-			"luoxia": "blood_obelisk",
+			"qingyun": "hall_grand",
+			"luoxia": "giant_sword_monument",
 			"yaojie": "demon_giant_tree",
 			"mingjie": "underworld_torii",
 			"mojie": "demon_citadel_gate",
-			"xianjie": "immortal_arch",
+			"xianjie": "hall_grand",
 			"shenjie": "divine_monolith",
 		}
 		var lm_name: String = lm_map.get(rid, "")
 		if lm_name != "" and ModelLib.has_model(lm_name):
 			var lm := ModelLib.spawn(lm_name)
-			lm.scale = Vector3.ONE * (sc * 0.42)
-			lm.position = Vector3(-sc * 0.5, sc * 0.26, -sc * 0.4)
+			var lm_scale := sc * (0.28 if lm_name == "hall_grand" else 0.42)
+			lm.scale = Vector3.ONE * lm_scale
+			lm.position = Vector3(-sc * 0.4, sc * 0.26, -sc * 0.3)
 			root.add_child(lm)
+		if rid in ["qingyun", "xianjie", "yaojie"] and ModelLib.has_model("willow_blossom"):
+			var wb := ModelLib.spawn("willow_blossom")
+			wb.scale = Vector3.ONE * (sc * 0.32)
+			wb.position = Vector3(sc * 1.1, sc * 0.25, sc * 0.6)
+			root.add_child(wb)
 
 		# 界域结界光罩（未满足境界/破界令条件的浮岛自动升起封印光罩与旋转符环！）
 		var dome: Node3D = null

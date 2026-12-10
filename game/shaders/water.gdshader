@@ -26,15 +26,18 @@ void fragment() {
 	vec3 w = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float n1 = noise(w.xz * 0.32 + vec2(TIME * 0.22, TIME * 0.14));
 	float n2 = noise(w.xz * 0.16 - vec2(TIME * 0.12, TIME * 0.18));
-	float shallow_t = smoothstep(0.28, 0.85, edge + (n1 - 0.5) * 0.25);
+	float n3 = noise(w.xz * 0.85 + vec2(-TIME * 0.25, TIME * 0.31));
+	float shallow_t = smoothstep(0.26, 0.86, edge + (n1 - 0.5) * 0.28);
 	vec4 col = mix(deep_color, shallow_color, shallow_t);
-	float streak = step(0.76, noise(w.xz * vec2(0.22, 0.95) + vec2(TIME * 0.18, n2 * 1.2)));
-	float rim_foam = smoothstep(0.72, 0.92, edge + n1 * 0.14) * 0.45;
-	vec3 c = mix(col.rgb, foam_color.rgb, clamp(max(streak * 0.5, rim_foam), 0.0, 0.75));
+	float streak = smoothstep(0.70, 0.82, noise(w.xz * vec2(0.24, 0.92) + vec2(TIME * 0.18, n2 * 1.3)));
+	float sparkle = smoothstep(0.84, 0.94, n1 * 0.55 + n3 * 0.45);
+	float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float rim_foam = smoothstep(0.70, 0.92, edge + n1 * 0.16) * 0.52;
+	vec3 c = mix(col.rgb, foam_color.rgb, clamp(max(streak * 0.55, rim_foam) + fresnel * 0.28, 0.0, 0.85));
 	ALBEDO = c;
 	ALPHA = col.a;
 	ROUGHNESS = 1.0;
-	EMISSION = c * 0.14;
+	EMISSION = c * 0.18 + foam_color.rgb * sparkle * 0.55 + foam_color.rgb * fresnel * 0.22;
 }
 
 void light() {

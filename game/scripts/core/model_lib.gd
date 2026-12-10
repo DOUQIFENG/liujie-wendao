@@ -133,6 +133,77 @@ static func _fallback(model_name: String) -> Node3D:
 				var s := SphereMesh.new(); s.radius = 2.0 + i * 0.4; s.height = s.radius * 1.6
 				c.add_child(_mi(s, Color.WHITE, Vector3(i * 2.2 - 3.0, sin(i) * 0.6, 0), {"outline": false}))
 			return c
+		"hall_grand":
+			var h := Node3D.new()
+			var b := BoxMesh.new(); b.size = Vector3(14.0, 6.5, 10.0)
+			h.add_child(_mi(b, Color(0.76, 0.22, 0.18), Vector3(0, 3.6, 0)))
+			var rf := PrismMesh.new(); rf.size = Vector3(17.5, 4.2, 12.5)
+			h.add_child(_mi(rf, Color(0.22, 0.34, 0.44), Vector3(0, 9.0, 0)))
+			return h
+		"courtyard_house":
+			var ch := Node3D.new()
+			var b := BoxMesh.new(); b.size = Vector3(7.6, 3.4, 5.6)
+			ch.add_child(_mi(b, Color(0.90, 0.86, 0.78), Vector3(0, 1.9, 0)))
+			var rf := PrismMesh.new(); rf.size = Vector3(9.2, 2.2, 6.8)
+			ch.add_child(_mi(rf, Color(0.26, 0.32, 0.40), Vector3(0, 4.7, 0)))
+			return ch
+		"stone_wall_arch":
+			var sw := Node3D.new()
+			var w := BoxMesh.new(); w.size = Vector3(8.5, 2.6, 0.7)
+			sw.add_child(_mi(w, Color(0.72, 0.70, 0.65), Vector3(0, 1.3, 0)))
+			return sw
+		"ancient_statue":
+			var st := Node3D.new()
+			var ped := CylinderMesh.new(); ped.top_radius = 1.4; ped.bottom_radius = 1.7; ped.height = 1.6
+			st.add_child(_mi(ped, Color(0.72, 0.70, 0.64), Vector3(0, 0.8, 0)))
+			var body := CylinderMesh.new(); body.top_radius = 0.6; body.bottom_radius = 0.9; body.height = 4.2
+			st.add_child(_mi(body, Color(0.84, 0.72, 0.44), Vector3(0, 3.7, 0)))
+			return st
+		"market_cart":
+			var mc := Node3D.new()
+			var b := BoxMesh.new(); b.size = Vector3(3.2, 1.3, 1.9)
+			mc.add_child(_mi(b, Color(0.52, 0.32, 0.16), Vector3(0, 1.0, 0)))
+			return mc
+		"weapons_rack":
+			var wr := Node3D.new()
+			var b := BoxMesh.new(); b.size = Vector3(3.0, 2.2, 0.6)
+			wr.add_child(_mi(b, Color(0.46, 0.28, 0.15), Vector3(0, 1.1, 0)))
+			return wr
+		"alchemy_furnace_prop":
+			var af := Node3D.new()
+			var c := CylinderMesh.new(); c.top_radius = 1.25; c.bottom_radius = 1.05; c.height = 2.6
+			af.add_child(_mi(c, Color(0.48, 0.40, 0.24), Vector3(0, 1.3, 0)))
+			return af
+		"giant_sword_monument":
+			var gs := Node3D.new()
+			var b := BoxMesh.new(); b.size = Vector3(1.1, 8.6, 0.3)
+			gs.add_child(_mi(b, Color(0.72, 0.78, 0.86), Vector3(0, 4.3, 0)))
+			return gs
+		"bamboo_cluster":
+			var bc := Node3D.new()
+			for i in 5:
+				var c := CylinderMesh.new(); c.top_radius = 0.08; c.bottom_radius = 0.12; c.height = 6.8
+				bc.add_child(_mi(c, Color(0.32, 0.64, 0.30), Vector3(cos(i * 1.26) * 0.6, 3.4, sin(i * 1.26) * 0.6)))
+			return bc
+		"willow_blossom":
+			var wb := Node3D.new()
+			var t := CylinderMesh.new(); t.top_radius = 0.32; t.bottom_radius = 0.55; t.height = 4.2
+			wb.add_child(_mi(t, Color(0.38, 0.26, 0.18), Vector3(0, 2.1, 0)))
+			var cr := SphereMesh.new(); cr.radius = 3.2; cr.height = 4.4
+			wb.add_child(_mi(cr, Color(0.92, 0.66, 0.78), Vector3(0, 5.4, 0)))
+			return wb
+		"cliff_arch_rock":
+			var cr := Node3D.new()
+			var m := BoxMesh.new(); m.size = Vector3(5.2, 4.4, 3.6)
+			cr.add_child(_mi(m, Color(0.44, 0.46, 0.50), Vector3(0, 2.2, 0)))
+			return cr
+		"lotus_pond_prop":
+			var lp := Node3D.new()
+			var rim := CylinderMesh.new(); rim.top_radius = 2.1; rim.bottom_radius = 2.2; rim.height = 0.75
+			lp.add_child(_mi(rim, Color(0.86, 0.86, 0.82), Vector3(0, 0.38, 0)))
+			var wat := CylinderMesh.new(); wat.top_radius = 1.85; wat.bottom_radius = 1.85; wat.height = 0.68
+			lp.add_child(_mi(wat, Color(0.32, 0.78, 0.82), Vector3(0, 0.42, 0), {"outline": false}))
+			return lp
 	var box := Node3D.new()
 	var bm := BoxMesh.new()
 	bm.size = Vector3(2, 2, 2)

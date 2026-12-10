@@ -41,6 +41,8 @@ func _ready() -> void:
 	test_assets()
 	print("== v0.6 Systems (Audio, Cave/Farm, Refining, Quests, Tribulation, AutoNav, Realms) ==")
 	await test_v06_systems()
+	print("== v0.7 HD World (12 Sculpted Architecture/Nature GLBs, Terrain HD Shader, SceneDresser) ==")
+	test_v07_hd_world()
 	if failed == 0:
 		print("TESTS PASSED ", passed)
 		get_tree().quit(0)
@@ -721,3 +723,46 @@ func test_v06_systems() -> void:
 	check(f.take_tribulation_hit(100.0) == "survived" and is_equal_approx(hp2 - f.hp, 45.0), "tribulation pill shield reduces bolt damage by 55%")
 	f.queue_free()
 	await get_tree().process_frame
+
+
+func test_v07_hd_world() -> void:
+	# 1. 验证 12 个全新 Blender 5.2 高精场景/建筑/植被 GLB 模型均存在且可正常生成带网格节点
+	var hd_models := [
+		"hall_grand", "courtyard_house", "stone_wall_arch", "ancient_statue",
+		"market_cart", "weapons_rack", "alchemy_furnace_prop", "giant_sword_monument",
+		"bamboo_cluster", "willow_blossom", "cliff_arch_rock", "lotus_pond_prop",
+	]
+	for m in hd_models:
+		check(ModelLib.has_model(m), "v0.7 HD glb exists: %s" % m)
+		var node := ModelLib.spawn(m)
+		var meshes := Toon._meshes(node)
+		check(meshes.size() > 0, "v0.7 HD glb spawns valid meshes: %s" % m)
+		node.free()
+
+	# 2. 验证高清地形着色器与三渲二着色器严格零 instance uniform（保证 Android/OpenGL3 零黑屏）
+	check(ResourceLoader.exists("res://shaders/terrain_hd.gdshader"), "terrain_hd.gdshader exists")
+	for sh_path in ["res://shaders/terrain_hd.gdshader", "res://shaders/toon.gdshader", "res://shaders/outline.gdshader"]:
+		var sh := load(sh_path) as Shader
+		check(sh != null, "shader loads: %s" % sh_path)
+		if sh != null:
+			var has_inst := false
+			for ln in sh.code.split("\n"):
+				var s := ln.strip_edges()
+				if s.begins_with("//"):
+					continue
+				if s.contains("instance uniform"):
+					has_inst = true
+			check(not has_inst, "shader has ZERO instance uniform: %s" % sh_path)
+
+	# 3. 验证 TerrainGen 在 COLOR.a 正确编码铺装地砖(1.0)与野外自然地表(0.0)
+	var t_qy := TerrainGen.new(RegionDefs.get_def("qingyun"))
+	var c_paved := t_qy.color_at(0.0, 165.0, 5.0, Vector3.UP)
+	var c_wild := t_qy.color_at(380.0, 380.0, 12.0, Vector3.UP)
+	check(c_paved.a > 0.9, "TerrainGen encodes paved plaza mask in COLOR.a (got %.2f)" % c_paved.a)
+	check(c_wild.a < 0.1, "TerrainGen encodes wild ground mask in COLOR.a (got %.2f)" % c_wild.a)
+
+	# 4. 验证 SceneDresser 2400m 全图充实度配置完整性
+	check(SceneDresser.MICRO_KINDS.size() == 6, "SceneDresser defines 6 wilderness micro-landmark archetypes")
+	for rid in RegionDefs.REGIONS:
+		check(SceneDresser.MICRO_NAMES.has(rid) and (SceneDresser.MICRO_NAMES[rid] as Array).size() == 6, "SceneDresser has 6 themed micro-landmark names for %s" % rid)
+

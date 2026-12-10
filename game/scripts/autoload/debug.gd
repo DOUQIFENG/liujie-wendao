@@ -242,7 +242,7 @@ func on_region_ready(r: Node) -> void:
 			var pst: Fighter = r.player
 			pst.apply_treasure_visuals()
 			var tomb_pos := Vector3(-580.0, r.ground_y(-580.0, -210.0), -210.0)
-			pst.global_position = Vector3(tomb_pos.x, r.ground_y(tomb_pos.x, tomb_pos.z + 22.0) + 0.4, tomb_pos.z + 22.0)
+			pst.global_position = Vector3(tomb_pos.x, maxf(r.ground_y(tomb_pos.x, tomb_pos.z + 16.5), tomb_pos.y + 0.18) + 0.3, tomb_pos.z + 16.5)
 			pst.face_dir(Vector3(0, 0, -1), true)
 			r.rig.snap_behind(pst)
 			WorldContent.tick_poi_discovery(r)

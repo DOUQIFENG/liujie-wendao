@@ -13,6 +13,7 @@ echo "==> Generating 3D assets (.blend + .glb) with $BLENDER"
 "$BLENDER" -b --factory-startup -P "$ROOT/art/blender/gen_assets.py" -- "$@"
 "$BLENDER" -b --factory-startup -P "$ROOT/art/blender/gen_extra_chars.py" -- "$@"
 "$BLENDER" -b --factory-startup -P "$ROOT/art/blender/gen_realm_assets.py" -- "$@"
+"$BLENDER" -b --factory-startup -P "$ROOT/art/blender/gen_scene_props.py" -- "$@"
 
 if [ "${RENDER_PREVIEWS:-0}" = "1" ]; then
   echo "==> Rendering Workbench previews"
