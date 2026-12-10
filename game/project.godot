@@ -10,6 +10,7 @@ config/description="三渲二六界修仙 · 实时切磋 · 正魔抉择 · 手
 config/version="0.2.0"
 run/main_scene="res://scenes/title.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
+config/icon="res://icon.png"
 
 [autoload]
 

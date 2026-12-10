@@ -28,8 +28,14 @@ static func ensure_initialized() -> void:
 	if initialized:
 		return
 	initialized = true
-	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or DisplayServer.is_touchscreen_available():
+	if OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or OS.has_feature("web_android") or OS.has_feature("web_ios") or DisplayServer.is_touchscreen_available():
 		enabled = true
+
+
+func _input(event: InputEvent) -> void:
+	if not enabled and event is InputEventScreenTouch:
+		set_enabled(true)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 static func set_enabled(v: bool) -> void:
