@@ -8,8 +8,6 @@ on:
       - ".github/workflows/build-apple.yml"
       - "game/export_presets.cfg"
       - "game/project.godot"
-  tags:
-    - "v*"
 
 permissions:
   contents: write
@@ -169,9 +167,12 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$IPA" "$DMG" --clobber
           else
+            cat <<EOF > /tmp/release_notes.md
+          本版本提供苹果端原生安装包：
+          - **iPhone / iPad (iOS 14+ arm64)**：\`liujie-wendao-v${VER}-ios-unsigned.ipa\`（未签名原包，支持 AltStore / SideStore / Sideloadly / 爱思助手 / TrollStore 自签安装）
+          - **Mac (Apple Silicon M1–M4 & Intel 通用)**：\`liujie-wendao-v${VER}-macos.dmg\`（双击打开拖入「应用程序」，首次打开右键→打开或终端执行 \`xattr -cr /Applications/六界问道.app\`）
+          EOF
             gh release create "$TAG" "$IPA" "$DMG" \
               --title "《六界问道》${TAG} 山河画境 · 高清万象版（含苹果 iOS IPA & macOS DMG）" \
-              --notes "本版本提供苹果端原生安装包：
-- **iPhone / iPad (iOS 14+ arm64)**：\`liujie-wendao-v${VER}-ios-unsigned.ipa\`（未签名原包，支持 AltStore / SideStore / Sideloadly / 爱思助手 / TrollStore 自签安装）
-- **Mac (Apple Silicon M1–M4 & Intel 通用)**：\`liujie-wendao-v${VER}-macos.dmg\`（双击打开拖入「应用程序」，首次打开右键→打开或终端执行 \`xattr -cr /Applications/六界问道.app\`）"
+              --notes-file /tmp/release_notes.md
           fi
