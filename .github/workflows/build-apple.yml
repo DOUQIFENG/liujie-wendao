@@ -1,0 +1,177 @@
+name: Build Apple Packages (iOS IPA & macOS DMG)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-apple.yml"
+      - "game/export_presets.cfg"
+      - "game/project.godot"
+  tags:
+    - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-apple:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Read game version
+        id: ver
+        run: |
+          V=$(grep '^config/version=' game/project.godot | cut -d'"' -f2)
+          echo "version=${V:-0.7.0}" >> "$GITHUB_OUTPUT"
+          echo "Building Apple packages for v${V:-0.7.0}"
+
+      - name: Install Godot 4.7.2 macOS & Apple export templates
+        run: |
+          mkdir -p "$HOME/godot_bin" "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"
+          curl -sSL "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_macos.universal.zip" -o /tmp/godot_macos.zip
+          unzip -q /tmp/godot_macos.zip -d "$HOME/godot_bin"
+          chmod +x "$HOME/godot_bin/Godot.app/Contents/MacOS/Godot"
+
+          python3 - <<'PY'
+          import urllib.request, struct, zlib, os
+          url = "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_export_templates.tpz"
+          out_dir = os.path.expanduser("~/Library/Application Support/Godot/export_templates/4.7.2.stable")
+          with urllib.request.urlopen(urllib.request.Request(url, method="HEAD")) as r:
+              final_url = r.geturl()
+              size = int(r.headers["Content-Length"])
+          tail = urllib.request.urlopen(urllib.request.Request(final_url, headers={"Range": f"bytes={size-65536}-{size-1}"})).read()
+          eocd = tail.rfind(b"PK\x05\x06")
+          cd_size, cd_off = struct.unpack_from("<II", tail, eocd + 12)
+          cd = urllib.request.urlopen(urllib.request.Request(final_url, headers={"Range": f"bytes={cd_off}-{cd_off+cd_size-1}"})).read()
+          targets = {"templates/ios.zip": "ios.zip", "templates/macos.zip": "macos.zip", "templates/version.txt": "version.txt"}
+          pos = 0
+          while pos < len(cd):
+              method, = struct.unpack_from("<H", cd, pos + 10)
+              comp, uncomp, nlen, elen, clen = struct.unpack_from("<IIHHH", cd, pos + 20)
+              lh_off, = struct.unpack_from("<I", cd, pos + 42)
+              name = cd[pos+46:pos+46+nlen].decode()
+              if name in targets:
+                  dest = os.path.join(out_dir, targets[name])
+                  lh = urllib.request.urlopen(urllib.request.Request(final_url, headers={"Range": f"bytes={lh_off}-{lh_off+127}"})).read()
+                  lnlen, lelen = struct.unpack_from("<HH", lh, 26)
+                  data_off = lh_off + 30 + lnlen + lelen
+                  req_d = urllib.request.Request(final_url, headers={"Range": f"bytes={data_off}-{data_off+comp-1}"})
+                  with urllib.request.urlopen(req_d) as resp, open(dest, "wb") as f:
+                      if method == 0:
+                          while chunk := resp.read(1048576):
+                              f.write(chunk)
+                      elif method == 8:
+                          dec = zlib.decompressobj(-zlib.MAX_WBITS)
+                          while chunk := resp.read(1048576):
+                              f.write(dec.decompress(chunk))
+                          f.write(dec.flush())
+                  print(f"Extracted {dest} ({os.path.getsize(dest)/1e6:.1f} MB)")
+              pos += 46 + nlen + elen + clen
+          PY
+
+      - name: Import Godot project resources
+        run: |
+          "$HOME/godot_bin/Godot.app/Contents/MacOS/Godot" --headless --path game --import || true
+
+      - name: Export iOS Xcode project & compile unsigned arm64 IPA
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          mkdir -p dist game/export/ios
+          "$HOME/godot_bin/Godot.app/Contents/MacOS/Godot" --headless --path game --export-release "iOS" "$PWD/game/export/ios/liujie-wendao.ipa"
+
+          cd game/export/ios
+          # Enable both LandscapeLeft and LandscapeRight on iPhone and iPad
+          python3 - <<'PY'
+          import plistlib
+          p = "liujie-wendao/liujie-wendao-Info.plist"
+          with open(p, "rb") as f:
+              d = plistlib.load(f)
+          both = ["UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"]
+          d["UISupportedInterfaceOrientations"] = both
+          d["UISupportedInterfaceOrientations~ipad"] = both
+          with open(p, "wb") as f:
+              plistlib.dump(d, f)
+          PY
+
+          xcodebuild \
+            -project liujie-wendao.xcodeproj \
+            -scheme liujie-wendao \
+            -sdk iphoneos \
+            -configuration Release \
+            -arch arm64 \
+            -derivedDataPath build_ios \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_ENTITLEMENTS="" \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+          APP_PATH="build_ios/Build/Products/Release-iphoneos/liujie-wendao.app"
+          test -d "$APP_PATH"
+          # Ensure the game .pck is bundled inside the .app
+          if [ ! -f "$APP_PATH/liujie-wendao.pck" ] && [ -f "liujie-wendao.pck" ]; then
+            cp liujie-wendao.pck "$APP_PATH/"
+          fi
+          ls -lh "$APP_PATH"
+          file "$APP_PATH/liujie-wendao"
+          plutil -p "$APP_PATH/Info.plist" | grep -E "CFBundle(DisplayName|Executable|Identifier|ShortVersionString|Version)" || true
+
+          mkdir -p ipa_stage/Payload
+          cp -R "$APP_PATH" ipa_stage/Payload/
+          (cd ipa_stage && zip -r -y "$GITHUB_WORKSPACE/dist/liujie-wendao-v${VER}-ios-unsigned.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/dist/liujie-wendao-v${VER}-ios-unsigned.ipa"
+
+      - name: Export macOS Universal app, ad-hoc sign, and pack DMG
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          mkdir -p dist game/export/macos
+          "$HOME/godot_bin/Godot.app/Contents/MacOS/Godot" --headless --path game --export-release "macOS" "$PWD/game/export/macos/liujie-wendao.zip"
+
+          mkdir -p dmg_stage
+          ditto -xk game/export/macos/liujie-wendao.zip dmg_stage/
+          APP_BUNDLE=$(find dmg_stage -maxdepth 1 -name "*.app" | head -n 1)
+          echo "Ad-hoc signing $APP_BUNDLE"
+          codesign --force --deep --sign - "$APP_BUNDLE"
+          codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
+          ln -s /Applications dmg_stage/Applications
+
+          hdiutil create \
+            -volname "六界问道 v${VER}" \
+            -srcfolder dmg_stage \
+            -ov -format UDZO \
+            "dist/liujie-wendao-v${VER}-macos.dmg"
+          ls -lh "dist/liujie-wendao-v${VER}-macos.dmg"
+
+      - name: Upload Apple build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: liujie-wendao-v${{ steps.ver.outputs.version }}-apple
+          path: |
+            dist/liujie-wendao-v${{ steps.ver.outputs.version }}-ios-unsigned.ipa
+            dist/liujie-wendao-v${{ steps.ver.outputs.version }}-macos.dmg
+          retention-days: 90
+
+      - name: Publish iOS IPA & macOS DMG to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VER="${{ steps.ver.outputs.version }}"
+          TAG="v${VER}"
+          IPA="dist/liujie-wendao-v${VER}-ios-unsigned.ipa"
+          DMG="dist/liujie-wendao-v${VER}-macos.dmg"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$IPA" "$DMG" --clobber
+          else
+            gh release create "$TAG" "$IPA" "$DMG" \
+              --title "《六界问道》${TAG} 山河画境 · 高清万象版（含苹果 iOS IPA & macOS DMG）" \
+              --notes "本版本提供苹果端原生安装包：
+- **iPhone / iPad (iOS 14+ arm64)**：\`liujie-wendao-v${VER}-ios-unsigned.ipa\`（未签名原包，支持 AltStore / SideStore / Sideloadly / 爱思助手 / TrollStore 自签安装）
+- **Mac (Apple Silicon M1–M4 & Intel 通用)**：\`liujie-wendao-v${VER}-macos.dmg\`（双击打开拖入「应用程序」，首次打开右键→打开或终端执行 \`xattr -cr /Applications/六界问道.app\`）"
+          fi
