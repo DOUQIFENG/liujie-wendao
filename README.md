@@ -2,10 +2,16 @@
 
 > 三渲二高清国风 · **47 套 Blender 5.2 精雕国风建筑/植被/骨骼模型（v0.7 新增 12 套高精建筑、丹炉、巨剑碑、翠竹垂柳、太湖奇石与白玉莲池）** · **高清程序化地砖/三平面峭壁岩层/ACES 电影级色调映射与灵气微尘** · **2400m × 2400m 满密大世界（35 座高精地标聚落 + 168 处野外微景观聚点 + 42 片竹海林海群落 + 196 处宝箱/矿脉/古碑 + 224 处奇遇）** · **7 套骨骼群像与四足妖兽** · **古风五声音阶配乐与 16 种实战音效** · **仙山洞府灵田 & 九霄实景天雷渡劫**
 
-## 📱 安卓手机直接安装游玩（无需 Godot）
+## 📱 全平台下载与直接游玩（无需安装 Godot）
 
-- **原生安卓 APK（已签名，推荐直接安装）**：[点击下载 `liujie-wendao-v0.7.0-android.apk`](https://github.com/DOUQIFENG/liujie-wendao/raw/gh-pages/liujie-wendao-v0.7.0-android.apk)（备用：[`douqifeng.github.io`](https://douqifeng.github.io/liujie-wendao/liujie-wendao-v0.7.0-android.apk)）
-- 安装后即开即玩，内置完整国风移动端横屏触控（罗盘摇杆 + 右屏滑屏视角 + 攻/闪/挡/跳/锁 + 直点功法卡 + 快捷「运功 / 御飞 / **舆图** / **洞府** / 藏经 / 云海 / 菜单」+ 点右上小雷达直开 2400m 交互大地图 + `Esc` 菜单可调 3 档画质/帧率与配乐/音效音量）。
+| 平台 | 安装包 / 入口 | 说明 |
+| --- | --- | --- |
+| **🍎 苹果 iPhone / iPad（iOS 14+）** | [下载 `liujie-wendao-v0.7.0-ios-unsigned.ipa`](https://github.com/DOUQIFENG/liujie-wendao/releases/download/v0.7.0/liujie-wendao-v0.7.0-ios-unsigned.ipa)（55.7 MB） | 原生 Xcode 编译 `arm64` 包（Metal 渲染 + 完整触控）。未签名原包需通过 **AltStore / SideStore / Sideloadly / 爱思助手 / 巨魔 TrollStore** 自签安装；不想折腾自签也可用 Safari 直接点下方网页版开玩。 |
+| **💻 苹果 Mac（M1–M4 / Intel 通用）** | [下载 `liujie-wendao-v0.7.0-macos.dmg`](https://github.com/DOUQIFENG/liujie-wendao/releases/download/v0.7.0/liujie-wendao-v0.7.0-macos.dmg)（91.9 MB） | 已本地自签（ad-hoc），双击打开拖入「应用程序」；首次打开若提示未验证开发者，右键→打开，或终端执行 `xattr -cr /Applications/六界问道.app`。 |
+| **🤖 安卓手机（APK 已签名）** | [下载 `liujie-wendao-v0.7.0-android.apk`](https://github.com/DOUQIFENG/liujie-wendao/raw/gh-pages/liujie-wendao-v0.7.0-android.apk)（53 MB） | v2/v3 签名直装（备用：[`douqifeng.github.io`](https://douqifeng.github.io/liujie-wendao/liujie-wendao-v0.7.0-android.apk)）。 |
+| **🌐 网页直玩（免安装）** | [立即打开在线游玩](https://douqifeng.github.io/liujie-wendao/?v=0.7.0) | 电脑浏览器 / iPhone Safari / 安卓浏览器打开即玩（WebGL2）。 |
+
+- 移动端内置完整国风横屏触控（支持左右双向横屏旋转、罗盘摇杆 + 右屏滑屏视角 + 攻/闪/挡/跳/锁 + 直点功法卡 + 快捷「运功 / 御飞 / **舆图** / **洞府** / 藏经 / 云海 / 菜单」+ 点右上小雷达直开 2400m 交互大地图 + `Esc` 菜单可调 3 档画质/帧率与配乐/音效音量）。
 
 ## v0.7.0 高清画质与大世界满密场景升级一览
 
@@ -59,7 +65,7 @@ liujie-wendao/
 │   └── build_assets.sh              # 一键重新生成全部 47 套模型
 ├── game/                    # Godot 4.7 工程（v0.7.0）
 │   ├── project.godot                # 含 AudioMgr、移动端横屏、ETC2/ASTC、Mobile 渲染配置
-│   ├── export_presets.cfg           # Android (versionCode=8) / Web / Windows / Linux 导出预设
+│   ├── export_presets.cfg           # Android / iOS / macOS / Web / Windows / Linux 全平台导出预设
 │   ├── assets/models/*.glb          # Blender 导出的 47 套模型（含 7 套骨骼角色/妖兽）
 │   ├── assets/audio/*.wav           # 19 支古风配乐与战斗/渡劫/炼丹/UI 音效（共 2.82 MB）
 │   ├── assets/fonts/                # 思源黑体 SC、马善政楷书（OFL 授权）
@@ -73,16 +79,27 @@ liujie-wendao/
 │   │   ├── ui/                      # UiKit、Hud（问道悬赏卡/渡劫栏/680m微景雷达/设置菜单）、WorldMapPanel（2400m大地图+微景吸附导航）、CavePanel、TouchControls、Title
 │   │   └── fx/                      # Fx（预警光圈/弹反火花/顿帧/震屏）、WeaponTrail（3D 剑光拖尾）
 │   └── tests/                       # 自动化测试（650+ 项全量单测 + 21 项全场景冒烟）
+├── .github/workflows/build-apple.yml # GitHub Actions macOS Xcode 自动编译 iOS IPA & macOS DMG
 ├── docs/                    # 策划文档与 22 张实机截图
 └── tools/                   # 自动化测试与截图脚本
 ```
 
 ## 运行与操作说明
 
-### 1. 安卓手机
+### 1. 苹果 iPhone / iPad（`.ipa` 安装）
+1. 下载顶部 `liujie-wendao-v0.7.0-ios-unsigned.ipa`（iOS 14+ / A12 芯片及以上机型原生 `arm64` 包）。
+2. 由于苹果系统限制，非 App Store 未签名 `.ipa` 无法在 Safari 直接点击安装，请任选其一：
+   - **电脑辅助自签（推荐，免费 Apple ID 即可）**：电脑安装 **Sideloadly** 或 **爱思助手**，数据线连接 iPhone，导入 `.ipa` 使用免费 Apple ID 签名安装；首次打开前在手机「设置 → 通用 → VPN 与设备管理」信任证书。
+   - **手机端续签 / 免签**：已装 **AltStore / SideStore** 或 **巨魔（TrollStore）** 的设备可直接用文件导入安装（TrollStore 永久免签）。
+   - **零折腾直玩**：不想自签也可以直接用 iPhone Safari 打开顶部网页直玩链接。
+
+### 2. 苹果 Mac（`.dmg` 安装）
+下载顶部 `liujie-wendao-v0.7.0-macos.dmg`，双击挂载后将「六界问道.app」拖入「应用程序」。首次启动如遇「无法验证开发者」提示，右键点击图标选「打开」，或在终端执行 `xattr -cr /Applications/六界问道.app`。
+
+### 3. 安卓手机
 直接下载顶部 `liujie-wendao-v0.7.0-android.apk` 安装即可；如需自行构建，可用 Godot 4.7 打开 `game/project.godot` → `项目 → 导出 → Android`。
 
-### 2. PC 运行
+### 4. PC 运行
 安装 [Godot 4.7](https://godotengine.org/download) 标准版，打开 `game/project.godot` 按 `F5` 运行。右上角或 `Esc` 菜单可随时切换**天象（7 种天气）**、**时辰（晨曦/烈日/落霞/幽夜）**、**画质帧率档位**、**配乐/音效音量**与**手机触控模式**。
 
 | 功能 | PC 按键 | 手机触控 / HUD 快捷钮 |
